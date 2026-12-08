@@ -271,11 +271,12 @@ local function createPanel()
         LakoBagRestoreDB.position = {point, relativePoint, x, y}
     end)
     Style.Panel(f, true)
+    -- EUI's title strip is 25px high; use the same vertical center for both.
     local title = Style.Font(f, "GameFontNormalLarge", "LakoBagRestore")
-    title:SetPoint("TOPLEFT", 16, -12)
+    title:SetPoint("LEFT", f, "TOPLEFT", 16, -12.5)
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetSize(25, 25)
-    close:SetPoint("TOPRIGHT", -4, -5)
+    close:SetPoint("RIGHT", f, "TOPRIGHT", -4, -12.5)
     Style.Close(close)
 
     local sidebar = CreateFrame("Frame", nil, f, "BackdropTemplate")
@@ -460,7 +461,7 @@ local function debugReport()
         DEFAULT_CHAT_FRAME:AddMessage("|cffed655bLakoBagRestore:|r " .. message)
     end
     local version, build, _, interface = GetBuildInfo()
-    debugPrint("v1.0.7; client " .. version .. " (" .. build .. "); interface " .. interface)
+    debugPrint("v1.0.8; client " .. version .. " (" .. build .. "); interface " .. interface)
     debugPrint("Bank event=" .. tostring(bankOpen) .. "; usable=" .. tostring(usableBank()))
     local ids = bankIDs()
     debugPrint("Personal bank containers: " .. table.concat(ids, ", "))

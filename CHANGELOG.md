@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.8
+
+- Vertically centered the title and close button within the dark header bar.
+
 ## 1.0.7
 
 - Removed the PERSONAL BANK label from the window title bar.

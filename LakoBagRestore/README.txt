@@ -1,4 +1,4 @@
-LakoBagRestore 1.0.7
+LakoBagRestore 1.0.8
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
