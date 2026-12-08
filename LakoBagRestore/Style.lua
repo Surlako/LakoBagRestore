@@ -35,7 +35,7 @@ function Style.Panel(frame, shell)
 end
 function Style.Font(parent, template, text, muted)
     local label = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
-    label:SetTextColor(muted and 0.58 or 0.9, muted and 0.61 or 0.92, muted and 0.65 or 0.94)
+    label:SetTextColor(muted and 0.78 or 0.94, muted and 0.81 or 0.96, muted and 0.85 or 0.98)
     label:SetJustifyH("LEFT")
     if text then label:SetText(text) end
     remember("Font", label)

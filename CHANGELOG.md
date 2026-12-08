@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- Fixed sidebar instructions and saved-layout summary drawing underneath their
+  themed panel backgrounds.
+- Increased contrast for supporting text and headings.
+
 ## 1.0.1
 
 - Added a restore-arrow shortcut beside Baganator's top-left bank buttons.
