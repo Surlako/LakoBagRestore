@@ -1,2 +1,64 @@
 # LakoBagRestore
-Save WoW Forever bag layouts, bank items for farming, and restore their original slots. WowUp releases.
+
+Save your **WoW Forever** inventory layout, bank items to free space for farming,
+and restore saved items to their original bag slots and stack sizes.
+
+## Install and update with WowUp
+
+1. Select **WoW Forever** in WowUp.
+2. Open **Get Addons → Install from URL**.
+3. Paste **https://github.com/Surlako/LakoBagRestore** and install.
+
+WowUp tracks the repository's published releases. Enable **Auto Update** in
+WowUp if you want it to install new releases automatically. Source edits become
+an update when a new version is released, rather than on every unversioned commit.
+
+For a manual install, download the `LakoBagRestore-vX.Y.Z-forever.zip` asset from
+[Releases](https://github.com/Surlako/LakoBagRestore/releases/latest). Extract its
+`LakoBagRestore` folder into `Interface/AddOns` and restart WoW.
+
+## Use
+
+1. Arrange your bags, type `/lb`, and click **Save layout**.
+2. Tick **Keep** beside supplies you need while farming. The Hearthstone is kept
+   by default. Keep applies to all identical stacks.
+3. At a banker, click **Bank saved**.
+4. After farming, free enough bag space, return to a banker, and click **Restore**.
+
+Works on physical carried slots and the personal bank. Missing or unbankable
+items are reported. New farming loot stays carried and may be moved aside into
+empty bag slots. Combat, closing the bank, or Stop cancels further transfers.
+
+**Baganator:** use **Single view** with sorting off and keep the same display
+settings. Category views have their own visual order. Other bag addons can work
+alongside this addon because it uses the game's container APIs.
+
+One layout and its previous save are stored per character. **Previous layout**
+recovers an overwritten save. `/lb debug` prints useful troubleshooting details.
+
+See [the full guide](LakoBagRestore/README.txt) for stack behavior, bag changes,
+space requirements, commands and limitations.
+
+## Development and releases
+
+Addon source is in `LakoBagRestore/`; tests and packaging files stay outside
+the installable ZIP. No external addons are required.
+
+```sh
+python -m pip install lupa==2.8
+python tests/run_tests.py
+python scripts/package.py
+```
+
+To publish an update, change the addon and bump `## Version` in
+`LakoBagRestore/LakoBagRestore.toc` (for example to `1.0.1`), then commit to
+`main`. GitHub Actions checks the addon, packages it, and publishes a tagged
+release with a `-forever.zip` asset for WowUp. The workflow can also be run
+manually from Actions. Existing releases are never overwritten.
+
+Validation covers Lua 5.1 syntax, 300 randomized bank/restore round trips,
+item conservation, full bags, merged stacks, missing items, specialized bags,
+cursor transactions, item locks, interrupted transfers and UI initialization.
+**This initial build still needs testing inside a live WoW Forever client.**
+
+MIT licensed; see [LICENSE](LICENSE).

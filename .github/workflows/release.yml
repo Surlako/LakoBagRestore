@@ -1,0 +1,61 @@
+name: Test and release for WowUp
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'LakoBagRestore/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Lua test runtime
+        run: python -m pip install lupa==2.8
+      - name: Check Lua syntax and simulated bank transfers
+        run: python tests/run_tests.py
+      - name: Build and verify Forever addon package
+        run: python scripts/package.py
+      - name: Publish new addon version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^## Version: //p' LakoBagRestore/LakoBagRestore.toc)
+          tag="v${version}"
+          asset="dist/LakoBagRestore-${tag}-forever.zip"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists. Bump the TOC version for the next update."
+            exit 0
+          fi
+          cat > /tmp/release-notes.md <<'NOTES'
+          Save bag layouts, bank saved items for farming, and restore their original slots and stack sizes.
+
+          **Install/update with WowUp:** choose WoW Forever, then Get Addons > Install from URL and paste this repository's URL. WowUp tracks future published versions.
+
+          For manual installation, extract the attached `-forever.zip` into `Interface/AddOns` and restart WoW. Open the addon with `/lb`.
+
+          Baganator: use Single view and disable sorting to preserve the visible slot arrangement.
+
+          Validation: Lua 5.1 syntax, 300 randomized bank/restore simulations, and runtime interruption/cursor checks. Live WoW Forever testing is still needed.
+          NOTES
+          printf '\nSource commit: %s\n' "$GITHUB_SHA" >> /tmp/release-notes.md
+          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "LakoBagRestore $tag" \
+            --notes-file /tmp/release-notes.md --latest

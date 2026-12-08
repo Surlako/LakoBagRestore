@@ -1,0 +1,92 @@
+LakoBagRestore 1.0.0
+For World of Warcraft: Forever 1.60.1 (Interface 16001)
+
+INSTALL
+Extract the LakoBagRestore folder into your game's Interface/AddOns folder.
+The resulting path must be Interface/AddOns/LakoBagRestore/LakoBagRestore.toc.
+Fully restart WoW after installing a new addon, then enable LakoBagRestore
+on the character selection screen.
+
+YOUR FARMING WORKFLOW
+1. Arrange your carried items exactly as you want them.
+2. Type /lb and click Save layout.
+3. Tick Keep beside anything you need while farming: hearthstone, food,
+   potions, tools, etc. The normal Hearthstone is kept by default.
+   Keep applies to all identical stacks of that item, including other saved
+   stacks. Items with different enchants or suffixes are treated separately.
+4. Open your personal bank at a banker. The addon window opens automatically.
+5. Click Bank saved. Saved item types are deposited, up to their saved
+   quantities. Checked Keep items stay in your bags. Equipped gear stays worn.
+6. Go farming, then sell/unload enough loot to make room for the returning items.
+7. Return to the banker and click Restore. Saved items are returned to their
+   physical bag slots with their saved stack sizes, as far as available.
+
+Save layout is a deliberate action: it never automatically replaces your
+saved layout after farming or sorting. A single layout and one previous
+layout are stored separately for each character. Previous layout swaps the
+current save and its backup; it does not move items.
+
+BAGANATOR / ELLESMEREUI / OTHER BAG ADDONS
+The addon uses the live container APIs and the bank interaction events.
+It does not replace your bag window or require Baganator or Syndicator.
+It still recognizes an open banker if another addon hides Blizzard's bank frame.
+
+For the same visible arrangement in Baganator, use Single view and switch
+sorting off (Sort: Off / manual ordering). Keep the same bag display settings.
+A category view arranges items independently of their physical slots, so a
+physical slot restore cannot force its displayed category order. Do not click
+Sort or move items while a transfer runs. Automatic sorting can change the
+layout again; disable it for this workflow.
+
+BEHAVIOR AND LIMITS
+- Works only at an open personal bank; account and guild banks are excluded.
+- Saves carried backpack/bag slots, plus an equipped reagent bag if present.
+  Equipment slots, bag equipment slots and the keyring are excluded.
+- Missing items are reported in chat; other possible moves still run. Nothing
+  is purchased, replaced with a different enchant, equipped, mailed or destroyed.
+- Cannot-bank items stay in your bags and are reported.
+- Restore preserves new farming loot. It moves blocking loot into compatible
+  empty carried slots. It never automatically banks that farming loot.
+- Originally empty slots can hold new loot after restoring. The saved occupied
+  slots, saved item variants and saved quantities are what Restore recreates.
+- Banked copies of an identical item type can be used to replace consumed ones.
+  It does not duplicate items. Identical item copies may be interchangeable;
+  gear GUIDs are preferred when choosing between available identical donors.
+- New loot of a saved item type may be used for Restore. Surplus quantities
+  stay carried, so you need space for extra stacks when splitting them off.
+- Bank saved is an action on the items currently carried: each click can bank
+  up to the saved quantities again. Use Restore after your farming session.
+- Bag capacities and types must match the save for Restore. Re-equip your old
+  bags or save a new layout after changing bag sizes/types.
+- Full-bag cycles can be restored by swapping compatible whole stacks. Retrieving
+  bank items into occupied slots, or separating excess stacks, may need free
+  compatible bag slots. Free space and click Restore again if instructed.
+- Transfers run sequentially and verify each move before continuing. Item locks
+  are allowed to settle. Unexpected inventory changes or unconfirmed moves stop
+  the transfer; the addon does not blindly retry a failed operation.
+- Closing the bank, entering combat or clicking Stop cancels further moves.
+  Already completed moves stay completed. Put down any held item before retrying.
+  Closing just the addon window does not stop a running transfer.
+
+COMMANDS
+/lb                  Open/close the window
+/lb save             Save the current bag layout
+/lb bank             Bank saved item types, respecting Keep
+/lb restore          Restore the saved slots and quantities
+/lb stop             Stop further moves
+/lb undo             Select the previous saved layout
+/lb debug            Print client version and accessible personal-bank IDs
+/lakobagrestore      Long form; supports the same subcommands
+
+VALIDATION
+Lua 5.1 syntax checked. Tested with the shipping planner/controller in a mocked
+client: 300 randomized bank/restore round trips, item conservation, full-bag
+cycles, duplicate/merged stacks, partial bank capacity, specialized bags,
+Keep rules, missing/enchanted items, delayed locks, failed destinations, user
+cursor ownership, manual changes, changed bag sizes, combat and bank closure.
+This build has not been run inside a live WoW Forever client. If the client
+reports an error, provide the Lua error text plus the /lb debug output.
+
+API reference checked against Blizzard's exported Forever UI declarations:
+https://github.com/Gethe/wow-ui-source/tree/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated
+and the Forever Camelot bank UI implementation. No external addon dependency.

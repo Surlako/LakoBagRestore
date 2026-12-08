@@ -1,0 +1,216 @@
+-- A small client simulator executes the shipping controller, including cursor
+-- transactions, delayed item locks, errors, lifecycle events, and bank UI setup.
+local checks = 0
+local function check(value, label) assert(value, label); checks = checks + 1 end
+local frames, chat, clock, cursor, origin, combat, open = {}, {}, 0, nil, nil, false, false
+local sizes, slots, lockedUntil = {[0] = 8, [6] = 8, [7] = 4}, {}, {}
+local operations, refuse, onPickup, currentCount = {}, false, nil, 0
+local Frame = {}
+Frame.__index = Frame
+local noop = function() end
+for _, method in ipairs({"SetSize", "SetWidth", "SetHeight", "SetFrameStrata", "SetClampedToScreen",
+    "SetMovable", "EnableMouse", "RegisterForDrag", "SetBackdrop", "SetBackdropColor", "SetJustifyH",
+    "SetTexture", "SetOwner", "SetHyperlink", "StartMoving", "StopMovingOrSizing", "ClearAllPoints"}) do
+    Frame[method] = noop
+end
+function Frame:SetPoint(...) self.point = {...} end
+function Frame:GetPoint() return "CENTER", UIParent, "CENTER", 0, 0 end
+function Frame:SetText(text) self.text = text end
+function Frame:SetEnabled(value) self.enabled = value end
+function Frame:SetChecked(value) self.checked = value end
+function Frame:GetChecked() return self.checked end
+function Frame:SetScript(event, handler) self.scripts[event] = handler end
+function Frame:RegisterEvent(event) self.events[event] = true end
+function Frame:UnregisterEvent(event) self.events[event] = nil end
+function Frame:GetParent() return self.parent end
+function Frame:Show() self.shown = true end
+function Frame:Hide() self.shown = false end
+function Frame:IsShown() return self.shown end
+function Frame:SetScrollChild(child) self.scrollChild = child end
+function CreateFrame(kind, name, parent, template)
+    local f = setmetatable({scripts = {}, events = {}, parent = parent}, Frame)
+    frames[#frames + 1] = f
+    if name then _G[name] = f end
+    return f
+end
+function Frame:CreateFontString() return CreateFrame("FontString", nil, self) end
+function Frame:CreateTexture() return CreateFrame("Texture", nil, self) end
+UIParent = CreateFrame("Frame")
+GameTooltip = CreateFrame("Tooltip")
+DEFAULT_CHAT_FRAME = {AddMessage = function(_, text) chat[#chat + 1] = text end}
+UISpecialFrames, SlashCmdList = {}, {}
+Enum = {BankType = {Character = 0, Account = 1}, BagIndex = {ReagentBag = 5}}
+bit = {band = ns.Band}
+function GetTime() return clock end
+function GetBuildInfo() return "1.60.1", "70959", "", 16001 end
+function InCombatLockdown() return combat end
+function date() return "2026-12-08 17:00" end
+function GetCursorInfo() if cursor then return "item", cursor.id end end
+local function addr(bag, slot) return bag .. ":" .. slot end
+local function clone(item)
+    if not item then return nil end
+    return {id = item.id, n = item.n}
+end
+function ClearCursor()
+    if cursor then
+        check(not slots[origin], "cursor recovery needs source slot")
+        slots[origin] = cursor
+        cursor = nil
+    end
+end
+ItemLocation = {CreateFromBagAndSlot = function(_, bag, slot) return {bag = bag, slot = slot} end}
+C_Item = {
+    GetItemInfo = function(link) return "Item", link, 1, 1, 1, "", "", 20 end,
+    GetItemFamily = function() return 0 end,
+    GetItemGUID = function(loc) local i = slots[addr(loc.bag, loc.slot)]; return i and ("Item-" .. i.id) end,
+}
+C_Bank = {
+    CanUseBank = function(kind) return open and kind == 0 end,
+    FetchPurchasedBankTabIDs = function(kind) check(kind == 0, "personal bank only"); return {7, 6} end,
+    IsItemAllowedInBankType = function(kind, loc) return slots[addr(loc.bag, loc.slot)].id ~= 6948 end,
+}
+C_Container = {
+    GetContainerNumSlots = function(bag) return sizes[bag] or 0 end,
+    GetContainerNumFreeSlots = function(bag)
+        local free = 0
+        for i = 1, sizes[bag] or 0 do if not slots[addr(bag, i)] then free = free + 1 end end
+        return free, 0
+    end,
+    GetContainerItemInfo = function(bag, slot)
+        local key = addr(bag, slot)
+        local i = slots[key]
+        if not i then return nil end
+        return {hyperlink = "|Hitem:" .. i.id .. "|h[Item " .. i.id .. "]|h", stackCount = i.n,
+            itemID = i.id, iconFileID = 123, isLocked = (lockedUntil[key] or 0) > clock}
+    end,
+    SplitContainerItem = function(bag, slot, n)
+        local key = addr(bag, slot)
+        check(not cursor, "cursor must be empty before splitting")
+        check(slots[key].n > n and n > 0, "valid split")
+        cursor, origin = clone(slots[key]), key
+        slots[key].n = slots[key].n - n
+        cursor.n = n
+        lockedUntil[key] = clock + 0.4
+        operations[#operations + 1] = "split"
+    end,
+    PickupContainerItem = function(bag, slot)
+        check(not combat and open, "never transfer in combat or with bank closed")
+        currentCount = currentCount + 1
+        if onPickup then onPickup(bag, slot) end
+        local key = addr(bag, slot)
+        if cursor then
+            if refuse then return end
+            local destination = slots[key]
+            if destination and destination.id == cursor.id then
+                check(destination.n + cursor.n <= 20, "merge capacity")
+                destination.n, cursor = destination.n + cursor.n, nil
+            else slots[key], cursor = cursor, destination end
+            lockedUntil[key] = clock + 0.4
+        else
+            check(slots[key] ~= nil, "pickup an existing item")
+            cursor, slots[key], origin = slots[key], nil, key
+            lockedUntil[key] = clock + 0.4
+        end
+        operations[#operations + 1] = "pickup"
+    end,
+}
+local function event(event, ...)
+    for _, f in ipairs(frames) do
+        if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    end
+end
+local function step(seconds)
+    for i = 1, math.ceil(seconds / 0.1) do
+        clock = clock + 0.1
+        for _, f in ipairs(frames) do
+            if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 0.1) end
+        end
+    end
+end
+local function command(text) SlashCmdList.LAKOBAGRESTORE(text) end
+local function clear()
+    slots, lockedUntil, operations, cursor, combat, refuse, onPickup = {}, {}, {}, nil, false, false, nil
+    open = true
+    LakoBagRestoreDB = {}
+    event("BANKFRAME_CLOSED")
+    event("BANKFRAME_OPENED")
+end
+loadController()
+event("ADDON_LOADED", "LakoBagRestore")
+clear()
+slots["0:1"], slots["0:2"], slots["0:3"] = {id = 1, n = 7}, {id = 1, n = 8}, {id = 6948, n = 1}
+command("save")
+check(#LakoBagRestoreDB.snapshot.entries == 3, "snapshot occupied slots")
+check(LakoBagRestoreDB.snapshot.entries[3].keep, "keep hearthstone by default")
+command("bank")
+step(10)
+check(not slots["0:1"] and not slots["0:2"], "bank saved items")
+check(slots["0:3"].id == 6948, "keep hearthstone")
+slots["0:1"] = {id = 99, n = 4}
+command("restore")
+step(10)
+check(slots["0:1"].id == 1 and slots["0:1"].n == 7, "restore first saved stack")
+check(slots["0:2"].id == 1 and slots["0:2"].n == 8, "restore second saved stack")
+check(slots["0:4"].id == 99 and slots["0:4"].n == 4, "keep farm loot in bags")
+check(not cursor, "cursor empty after successful transaction")
+local oldOperations = #operations
+command("restore"); step(2)
+check(#operations == oldOperations, "repeat restore makes no moves")
+
+clear()
+slots["0:1"] = {id = 1, n = 1}; command("save"); command("bank")
+open = false; event("BANKFRAME_CLOSED"); step(2)
+check(#operations == 0 and slots["0:1"], "bank closing cancels queued moves")
+
+clear()
+slots["0:1"] = {id = 1, n = 1}; command("save"); command("bank")
+combat = true; event("PLAYER_REGEN_DISABLED"); step(2)
+check(#operations == 0, "combat cancels queued moves")
+
+clear()
+slots["0:1"] = {id = 1, n = 1}; command("save"); command("bank")
+slots["0:1"] = {id = 2, n = 1}; step(2)
+check(#operations == 0 and slots["0:1"].id == 2, "external sorting stops before pickup")
+
+clear()
+slots["0:1"] = {id = 1, n = 1}; command("save"); command("bank")
+cursor, origin = {id = 99, n = 1}, "0:8"; step(2)
+check(#operations == 0 and cursor.id == 99, "never clear user-owned cursor")
+ClearCursor()
+
+clear()
+slots["0:1"] = {id = 1, n = 1}; command("save"); command("bank")
+refuse = true; step(2)
+check(slots["0:1"].id == 1 and not cursor, "rejected destination returns held item")
+check(#operations == 1, "rejection is not retried")
+
+clear()
+slots["0:1"] = {id = 1, n = 1}; command("save")
+sizes[0] = 7
+command("restore"); step(2)
+check(#operations == 0, "changed bags refused")
+sizes[0] = 8
+
+clear()
+slots["0:1"] = {id = 1, n = 1}; command("save")
+slots["0:1"] = {id = 2, n = 1}; command("save")
+command("undo")
+check(LakoBagRestoreDB.snapshot.entries[1].itemID == 1, "previous layout recovery")
+
+clear()
+slots["0:1"], slots["0:2"] = {id = 1, n = 1}, {id = 2, n = 1}
+command("save"); command("bank"); step(0.1)
+command("stop"); step(2)
+check(slots["0:2"].id == 2, "Stop cancels remaining actions")
+
+clear()
+slots["0:1"], slots["0:2"] = {id = 1, n = 1}, {id = 2, n = 1}
+command("save"); command("bank"); step(0.1)
+-- Simulate a server that does not confirm the first transaction after pickup.
+lockedUntil["6:1"] = clock + 100
+step(8)
+check(slots["0:2"].id == 2, "unconfirmed action prevents further moves")
+
+command("debug")
+check(#chat > 0 and LakoBagRestoreFrame ~= nil, "window and debug report loaded")
+return checks
