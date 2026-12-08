@@ -8,7 +8,9 @@ lua.execute((ROOT / 'LakoBagRestore/Core.lua').read_text(), 'LakoBagRestore', lu
 checks = lua.execute((ROOT / 'tests/core_spec.lua').read_text())
 print(f'Core: {checks} assertions passed (including 300 randomized round trips).')
 lua.globals().controllerCode = (ROOT / 'LakoBagRestore/LakoBagRestore.lua').read_text()
-lua.execute('function loadController() assert(loadstring(controllerCode))("LakoBagRestore", ns) end')
+lua.globals().styleCode = (ROOT / 'LakoBagRestore/Style.lua').read_text()
+lua.globals().bankButtonCode = (ROOT / 'LakoBagRestore/BankButton.lua').read_text()
+lua.execute('function loadController() assert(loadstring(styleCode))("LakoBagRestore", ns); assert(loadstring(bankButtonCode))("LakoBagRestore", ns); assert(loadstring(controllerCode))("LakoBagRestore", ns) end')
 checks = lua.execute((ROOT / 'tests/runtime_spec.lua').read_text())
 print(f'Runtime: {checks} assertions passed (cursor, locks, interruption, bank, combat, UI).')
 for path in (ROOT / 'LakoBagRestore').glob('*.lua'):

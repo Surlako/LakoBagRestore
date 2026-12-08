@@ -13,7 +13,7 @@ version = version_match[1]
 if not re.search(r"^## Interface: 16001$", toc, re.MULTILINE):
     raise SystemExit("Package must target the Forever client")
 files = sorted(p for p in ADDON.iterdir() if p.is_file())
-expected = {"Core.lua", "LakoBagRestore.lua", "LakoBagRestore.toc", "README.txt", "LICENSE.txt"}
+expected = {"Core.lua", "Style.lua", "BankButton.lua", "LakoBagRestore.lua", "LakoBagRestore.toc", "README.txt", "LICENSE.txt"}
 if {p.name for p in files} != expected:
     raise SystemExit("Unexpected/missing file in addon package")
 for line in toc.splitlines():

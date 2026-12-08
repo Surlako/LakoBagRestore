@@ -19,6 +19,10 @@ For a manual install, download the `LakoBagRestore-vX.Y.Z-forever.zip` asset fro
 
 ## Use
 
+Open the window with the **restore-arrow icon beside Baganator's top-left bank
+buttons**, or type `/lb`. The bank shortcut inherits Baganator's current skin
+and stays aligned when its bank view or skin changes.
+
 1. Arrange your bags, type `/lb`, and click **Save layout**.
 2. Tick **Keep** beside supplies you need while farming. The Hearthstone is kept
    by default. Keep applies to all identical stacks.
@@ -35,6 +39,10 @@ alongside this addon because it uses the game's container APIs.
 
 One layout and its previous save are stored per character. **Previous layout**
 recovers an overwritten save. `/lb debug` prints useful troubleshooting details.
+
+The window uses a compact sidebar and a list with Keep, item, quantity and
+bag/slot columns. When EllesmereUI's skinning API is available, the window and
+controls follow your EUI theme; otherwise they use a flat dark style.
 
 See [the full guide](LakoBagRestore/README.txt) for stack behavior, bag changes,
 space requirements, commands and limitations.

@@ -10,10 +10,35 @@ Frame.__index = Frame
 local noop = function() end
 for _, method in ipairs({"SetSize", "SetWidth", "SetHeight", "SetFrameStrata", "SetClampedToScreen",
     "SetMovable", "EnableMouse", "RegisterForDrag", "SetBackdrop", "SetBackdropColor", "SetJustifyH",
-    "SetTexture", "SetOwner", "SetHyperlink", "StartMoving", "StopMovingOrSizing", "ClearAllPoints"}) do
+    "SetTexture", "SetOwner", "SetHyperlink", "StartMoving", "StopMovingOrSizing", "ClearAllPoints",
+    "SetBackdropBorderColor", "SetTextColor", "SetTexCoord", "SetColorTexture", "SetAllPoints",
+    "SetCheckedTexture", "SetAtlas"}) do
     Frame[method] = noop
 end
 function Frame:SetPoint(...) self.point = {...} end
+function Frame:SetSize(w, h) self.width, self.height = w, h end
+function Frame:GetWidth() return self.width end
+function Frame:GetHeight() return self.height end
+function Frame:SetFrameLevel(level) self.frameLevel = level end
+function Frame:GetFrameLevel() return self.frameLevel or 1 end
+function Frame:SetFontString(label) self.fontString = label end
+function Frame:GetFontString() return self.fontString end
+function Frame:IsEnabled() return self.enabled ~= false end
+function Frame:HookScript(event, handler)
+    local original = self.scripts[event]
+    self.scripts[event] = function(...)
+        if original then original(...) end
+        handler(...)
+    end
+end
+function hooksecurefunc(object, method, handler)
+    local original = object[method]
+    object[method] = function(...)
+        local result = {original(...)}
+        handler(...)
+        return unpack(result)
+    end
+end
 function Frame:GetPoint() return "CENTER", UIParent, "CENTER", 0, 0 end
 function Frame:SetText(text) self.text = text end
 function Frame:SetEnabled(value) self.enabled = value end
@@ -213,4 +238,77 @@ check(slots["0:2"].id == 2, "unconfirmed action prevents further moves")
 
 command("debug")
 check(#chat > 0 and LakoBagRestoreFrame ~= nil, "window and debug report loaded")
+
+-- Late-created banks, switching bag skins/layouts, and native button changes.
+local sourceFrames, listeners, styled = {}, {}, {}
+local function nativeBank()
+    local bank = CreateFrame("Frame", nil, UIParent)
+    bank.first, bank.last = CreateFrame("Button", nil, bank), CreateFrame("Button", nil, bank)
+    bank.first:SetSize(27, 21); bank.last:SetSize(27, 21)
+    bank.last:SetFrameLevel(700)
+    bank.ButtonsManager = {active = {topLeft = {bank.first, bank.last}}}
+    function bank.ButtonsManager:Arrange()
+        self.active = {topLeft = {bank.first, bank.last}, topRight = {}}
+    end
+    return bank
+end
+local bank = nativeBank()
+sourceFrames[1] = {regionType = "ButtonFrame", region = bank, tags = {"bank"}}
+Baganator = {
+    API = {Skins = {
+        GetAllFrames = function() return sourceFrames end,
+        RegisterListener = function(fn) listeners[#listeners + 1] = fn end,
+    }},
+    Skins = {AddFrame = function(kind, frame, tags)
+        local details = {regionType = kind, region = frame, tags = tags}
+        styled[#styled + 1] = details
+        sourceFrames[#sourceFrames + 1] = details
+        for _, fn in ipairs(listeners) do fn(details) end
+    end},
+}
+event("ADDON_LOADED", "Baganator")
+check(#styled == 1, "one native bank opener created")
+local opener = styled[1].region
+check(opener:GetParent() == bank, "opener belongs to bank window")
+check(opener.point[2] == bank.last and opener.point[3] == "RIGHT", "opener after top-left buttons")
+check(opener:GetWidth() == 27 and opener:GetHeight() == 21, "match native button dimensions")
+check(opener:GetFrameLevel() == 700, "match native button frame level")
+check(styled[1].regionType == "IconButton", "native Baganator skin used")
+bank.ButtonsManager:Arrange(); bank.ButtonsManager:Arrange()
+bank.scripts.OnShow(bank)
+check(#bank.ButtonsManager.active.topLeft == 3, "repeated arrangement has no duplicate opener")
+event("PLAYER_LOGIN"); event("ADDON_LOADED", "OtherAddon")
+check(#listeners == 1 and #styled == 1, "integration registration is idempotent")
+command("") -- close the currently-open addon window
+if LakoBagRestoreFrame:IsShown() then command("") end
+opener.scripts.OnClick(opener)
+check(LakoBagRestoreFrame:IsShown(), "bank button opens addon")
+opener.scripts.OnClick(opener)
+check(not LakoBagRestoreFrame:IsShown(), "bank button toggles addon closed")
+local second = nativeBank()
+listeners[1]({regionType = "ButtonFrame", region = second, tags = {"bank"}})
+check(#styled == 2, "new category/skin bank gets opener")
+listeners[1]({regionType = "ButtonFrame", region = nativeBank(), tags = {"backpack"}})
+check(#styled == 2, "no bank opener on backpack")
+bank.last = bank.first
+bank.ButtonsManager:Arrange()
+check(opener.point[2] == bank.first, "follows changed native buttons")
+
+-- EUI can arrive before or after lazy window creation; theme every own widget.
+local themeCalls, registrations = {}, 0
+local skin = {}
+for _, kind in ipairs({"Shell", "Panel", "Font", "Button", "StateButtonLabel", "Checkbox", "SquareIcon", "CloseButton", "ScrollBar"}) do
+    skin[kind] = function() themeCalls[kind] = (themeCalls[kind] or 0) + 1 end
+end
+EllesmereUI = {RegisterSkin = function(name, callback)
+    check(name == "LakoBagRestore", "unique EUI registration")
+    registrations = registrations + 1
+    callback(skin)
+end}
+event("ADDON_LOADED", "EllesmereUI")
+event("PLAYER_LOGIN")
+check(registrations == 1, "EUI registered exactly once")
+check(themeCalls.Shell == 1 and themeCalls.Panel > 0, "EUI shell and inset panels")
+check(themeCalls.Button > 0 and themeCalls.Checkbox > 0, "EUI action buttons and Keep checks")
+check(themeCalls.Font > 0 and themeCalls.CloseButton == 1, "EUI typography and close control")
 return checks

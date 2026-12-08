@@ -2,9 +2,11 @@
 ## Title: LakoBagRestore
 ## Notes: Save your bag slots, bank saved items for farming, and restore the layout.
 ## Author: Lako
-## Version: 1.0.0
+## Version: 1.0.1
 ## SavedVariablesPerCharacter: LakoBagRestoreDB
-## OptionalDeps: Baganator, Syndicator
+## OptionalDeps: Baganator, Syndicator, EllesmereUI
 
 Core.lua
+Style.lua
+BankButton.lua
 LakoBagRestore.lua
