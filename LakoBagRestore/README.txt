@@ -1,4 +1,4 @@
-LakoBagRestore 1.1.3
+LakoBagRestore 1.1.4
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
@@ -80,6 +80,18 @@ The original occupied positions and stack sizes are restored as before.
 Use Baganator Single view with sorting off for physical bag-slot order.
 Category grouping and visual empty-space placement do not change the physical
 slot order used to select the range.
+
+BAGANATOR IGNORED-SLOT SYNC
+Selecting a layout updates Baganator's Ignored slots direction and this
+character's Ignored bag slots count to match its saved range settings.
+For example: 2 from bottom becomes From the bottom / 2; 20 from top becomes
+From the top / 20. Editing the count or Count from bottom also syncs it.
+
+Zero means all ordinary bag slots in this addon, so it sets Baganator's
+ignored count to that capacity (reagent bag excluded). Counts above current
+capacity are capped to the available ordinary slots. The active layout is
+also applied at login/reload. This does not trigger a sort or change Arrange
+items or the ignored BANK slot count. Missing Baganator is silently skipped.
 
 BAGANATOR / ELLESMEREUI / OTHER BAG ADDONS
 The addon uses the live container APIs and the bank interaction events.

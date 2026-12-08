@@ -109,6 +109,9 @@ end
 
 local refresh, refreshLayoutList, openLayoutDialog
 local function currentLayout() return ns.Layouts.Active(LakoBagRestoreDB) end
+local function syncBaganator()
+    if not job then ns.BankButton.SyncIgnoredSlots(currentLayout()) end
+end
 local function setStatus(message, details)
     status = message
     statusDetails = details or {}
@@ -150,6 +153,7 @@ local function save()
     if #snapshot.entries == 0 then setStatus("No items in the selected slots. Existing layout kept."); return end
     currentLayout().previous = old
     currentLayout().snapshot = snapshot
+    syncBaganator()
     setStatus("Saved " .. #snapshot.entries .. " stacks. Tick Keep for items needed while farming.")
     refresh()
 end
@@ -307,6 +311,7 @@ local function selectLayout(id)
     if panel then panel.slotCount:ClearFocus() end
     local layout, err = ns.Layouts.Select(LakoBagRestoreDB, id)
     if not layout then setStatus(err); return end
+    syncBaganator()
     setStatus("Selected " .. layout.name .. ".")
     refresh()
 end
@@ -356,6 +361,7 @@ openLayoutDialog = function(mode)
             end
             if not layout then dialog.message:SetText(err); return end
             local kind = dialog.mode
+            if kind ~= "rename" then syncBaganator() end
             dialog.input:ClearFocus()
             dialog:Hide()
             if kind == "new" then
@@ -500,7 +506,10 @@ local function createPanel()
     f.slotCount:SetScript("OnTextChanged", function(self, userInput)
         if not userInput or job then return end
         local count = tonumber(self:GetText())
-        if count and count >= 0 then currentLayout().saveSlotCount = math.floor(count) end
+        if count and count >= 0 then
+            currentLayout().saveSlotCount = math.floor(count)
+            syncBaganator()
+        end
     end)
     f.slotCount:SetScript("OnEditFocusLost", function(self)
         self:SetNumber(currentLayout().saveSlotCount or 0)
@@ -512,7 +521,10 @@ local function createPanel()
     f.fromBottom = Style.Checkbox(sidebar)
     f.fromBottom:SetPoint("TOPLEFT", 12, -303)
     f.fromBottom:SetScript("OnClick", function(self)
-        if not job then currentLayout().saveFromBottom = self:GetChecked() and true or false end
+        if not job then
+            currentLayout().saveFromBottom = self:GetChecked() and true or false
+            syncBaganator()
+        end
     end)
     local bottomLabel = Style.Font(sidebar, nil, "Count from bottom")
     bottomLabel:SetPoint("LEFT", f.fromBottom, "RIGHT", 7, 0)
@@ -698,7 +710,7 @@ local function debugReport()
         DEFAULT_CHAT_FRAME:AddMessage("|cffed655bLakoBagRestore:|r " .. message)
     end
     local version, build, _, interface = GetBuildInfo()
-    debugPrint("v1.1.3; client " .. version .. " (" .. build .. "); interface " .. interface)
+    debugPrint("v1.1.4; client " .. version .. " (" .. build .. "); interface " .. interface)
     debugPrint("Bank event=" .. tostring(bankOpen) .. "; usable=" .. tostring(usableBank()))
     local ids = bankIDs()
     debugPrint("Personal bank containers: " .. table.concat(ids, ", "))
@@ -718,6 +730,7 @@ SlashCmdList.LAKOBAGRESTORE = function(text)
     elseif cmd == "undelete" then
         if job then setStatus("Stop the transfer before recovering a layout."); return end
         local layout, err = ns.Layouts.Undelete(LakoBagRestoreDB)
+        if layout then syncBaganator() end
         setStatus(layout and ("Recovered " .. layout.name .. ".") or err)
         refresh()
     elseif cmd == "debug" then debugReport()
@@ -736,8 +749,10 @@ events:SetScript("OnEvent", function(_, event, name)
         ns.Layouts.Initialize(LakoBagRestoreDB)
         initialized = true
         initializeUI()
+        syncBaganator()
     elseif initialized and (event == "PLAYER_LOGIN" or event == "ADDON_LOADED") then
         initializeUI()
+        if event == "PLAYER_LOGIN" or name == "Baganator" or name == "Syndicator" then syncBaganator() end
     elseif event == "BANKFRAME_OPENED" and initialized then
         bankOpen = true
         -- The addon uses the bank interaction event, not BankFrame:IsShown();

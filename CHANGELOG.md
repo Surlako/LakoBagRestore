@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.4
+
+- Selecting a layout syncs Baganator's ignored-slot direction and this
+  character's ignored bag-slot count. Count/direction edits also sync instantly.
+- Zero/all maps to ordinary bag capacity, excluding the reagent bag.
+- Refreshes Baganator's options through its native SettingChanged events,
+  without triggering a sort or altering Arrange items or ignored bank count.
+
 ## 1.1.3
 
 - Added Include other layouts below Count from bottom. When checked, Put in

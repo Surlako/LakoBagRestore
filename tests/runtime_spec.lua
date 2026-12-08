@@ -564,6 +564,74 @@ bank.ButtonsManager:Arrange()
 check(opener.point[2] == bank.first, "follows changed native buttons")
 
 -- EUI can arrive before or after lazy window creation; theme every own widget.
+-- Synchronize only Baganator's ignored direction and current-character bag count.
+local settingEvents = {}
+Syndicator = {API = {GetCurrentCharacter = function() return "Player-Realm" end}}
+BAGANATOR_CURRENT_PROFILE = "DEFAULT"
+BAGANATOR_CONFIG = {
+    Profiles = {
+        DEFAULT = {sort_ignore_slots_at_end = false, sort_start_at_bottom = true},
+        OTHER = {sort_ignore_slots_at_end = true, sort_start_at_bottom = false},
+    },
+    CharacterSpecific = {
+        sort_ignore_slots_count_2 = {["Player-Realm"] = 0, ["Alt-Realm"] = 9},
+        sort_ignore_bank_slots_count = {["Player-Realm"] = 17},
+    },
+}
+Baganator.CallbackRegistry = {TriggerEvent = function(_, eventName, option)
+    check(eventName == "SettingChanged", "use native setting refresh event without sorting")
+    settingEvents[#settingEvents + 1] = option
+end}
+sizes[0], sizes[1], sizes[5] = 16, 16, 20
+local lower = ns.Layouts.Create(LakoBagRestoreDB, "Bottom two")
+lower.saveSlotCount, lower.saveFromBottom = 2, true
+local upper = ns.Layouts.Create(LakoBagRestoreDB, "Top twenty")
+upper.saveSlotCount, upper.saveFromBottom = 20, false
+if window:IsShown() then command("") end
+command("")
+local function clickLayout(id)
+    for _, row in ipairs(window.layoutRows) do
+        if row.layoutID == id then row.scripts.OnClick(row); return end
+    end
+    error("Layout row not found")
+end
+clickLayout(lower.id)
+check(BAGANATOR_CONFIG.Profiles.DEFAULT.sort_ignore_slots_at_end
+    and BAGANATOR_CONFIG.CharacterSpecific.sort_ignore_slots_count_2["Player-Realm"] == 2,
+    "select bottom layout sets From the bottom / 2")
+clickLayout(upper.id)
+check(not BAGANATOR_CONFIG.Profiles.DEFAULT.sort_ignore_slots_at_end
+    and BAGANATOR_CONFIG.CharacterSpecific.sort_ignore_slots_count_2["Player-Realm"] == 20,
+    "select top layout sets From the top / 20")
+window.slotCount:SetText("7"); window.slotCount.scripts.OnTextChanged(window.slotCount, true)
+window.fromBottom:SetChecked(true); window.fromBottom.scripts.OnClick(window.fromBottom)
+check(BAGANATOR_CONFIG.Profiles.DEFAULT.sort_ignore_slots_at_end
+    and BAGANATOR_CONFIG.CharacterSpecific.sort_ignore_slots_count_2["Player-Realm"] == 7,
+    "editing count and direction syncs without reselecting")
+local before = #settingEvents
+ns.BankButton.SyncIgnoredSlots(active())
+check(#settingEvents == before, "unchanged settings do not trigger duplicate refresh events")
+window.slotCount:SetText("0"); window.slotCount.scripts.OnTextChanged(window.slotCount, true)
+check(BAGANATOR_CONFIG.CharacterSpecific.sort_ignore_slots_count_2["Player-Realm"] == 32,
+    "zero/all maps to ordinary bag capacity, excluding reagent bag")
+check(BAGANATOR_CONFIG.CharacterSpecific.sort_ignore_bank_slots_count["Player-Realm"] == 17
+    and BAGANATOR_CONFIG.CharacterSpecific.sort_ignore_slots_count_2["Alt-Realm"] == 9,
+    "bank ignored count and other characters are preserved")
+check(BAGANATOR_CONFIG.Profiles.DEFAULT.sort_start_at_bottom
+    and BAGANATOR_CONFIG.Profiles.OTHER.sort_ignore_slots_at_end,
+    "Arrange items and other profiles are preserved")
+BAGANATOR_CURRENT_PROFILE = "OTHER"
+clickLayout(upper.id)
+upper.saveFromBottom = false
+event("PLAYER_LOGIN")
+check(not BAGANATOR_CONFIG.Profiles.OTHER.sort_ignore_slots_at_end,
+    "startup sync targets the active Baganator profile")
+local config = BAGANATOR_CONFIG
+BAGANATOR_CONFIG = nil
+check(not ns.BankButton.SyncIgnoredSlots(upper), "missing or uninitialized Baganator is harmless")
+BAGANATOR_CONFIG = config
+sizes[0], sizes[1], sizes[5] = 8, nil, nil
+
 local themeCalls, registrations = {}, 0
 local skin = {}
 for _, kind in ipairs({"Shell", "Panel", "Font", "Button", "StateButtonLabel", "Checkbox", "SquareIcon", "CloseButton", "ScrollBar"}) do

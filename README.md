@@ -63,6 +63,13 @@ Changing the count or direction takes effect the next time you save; existing
 layouts are preserved until then. Range selection follows physical slot order
 (use Single view with sorting off), independently of visual category grouping.
 
+When you select a layout, Baganator's **Ignored slots** direction and
+**Ignored bag slots** count follow that layout. Editing the count/direction
+also syncs them. For example, 2 from bottom sets **From the bottom / 2**;
+20 from top sets **From the top / 20**. Zero/all maps to ordinary bag capacity,
+excluding the reagent bag. This does not trigger sorting or change Arrange
+items or the ignored bank-slot count.
+
 Transfers advance as soon as each move is confirmed and unlocked, without a
 fixed per-item delay. Existing saved reagent-bag entries are removed on upgrade;
 the other saved items and layout names are retained.
