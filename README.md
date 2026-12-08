@@ -44,6 +44,12 @@ which layout **Save layout**, **Put in Bank** and **Restore Inventory** operate 
 Each layout has its own saved inventory, Keep selections, slot count/direction and
 previous save. **Previous layout** recovers an overwritten save for the selection.
 
+**Include other layouts**, below Count from bottom, makes **Put in Bank** include
+the other saved layouts too. Only the selected layout's **Keep** choices protect
+items; other layouts' Keep choices are ignored. The setting is off by default
+and remembered per layout. Shared items are not double-counted, the reagent bag
+stays excluded, and **Restore Inventory** still uses only the selected layout.
+
 Use **New layout** below the list to create a named slot, then **Save layout** to
 capture your bags. **Rename** and **Delete** sit above the list. Delete asks for
 confirmation; `/lb undelete` recovers the most recently deleted layout. Existing

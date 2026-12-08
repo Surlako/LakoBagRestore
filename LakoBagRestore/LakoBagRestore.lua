@@ -175,7 +175,9 @@ local function validateBags(snapshot, configs)
 end
 local function start(mode, loadingSince)
     if not requireIdle() then return end
-    local snapshot = currentLayout().snapshot
+    local snapshot
+    if mode == "bank" then snapshot = ns.Layouts.DepositSnapshot(LakoBagRestoreDB)
+    else snapshot = currentLayout().snapshot end
     if not snapshot then setStatus("Save a layout first."); return end
     if not usableBank() then setStatus("Open your personal bank at a banker first."); return end
     local hints, neededIDs = {}, {}
@@ -515,6 +517,23 @@ local function createPanel()
     local bottomLabel = Style.Font(sidebar, nil, "Count from bottom")
     bottomLabel:SetPoint("LEFT", f.fromBottom, "RIGHT", 7, 0)
     bottomLabel:SetWidth(100)
+    f.includeOthers = Style.Checkbox(sidebar)
+    f.includeOthers:SetPoint("TOPLEFT", 12, -347)
+    f.includeOthers:SetScript("OnClick", function(self)
+        if job then return end
+        currentLayout().includeOtherLayouts = self:GetChecked() and true or false
+        refresh()
+    end)
+    f.includeOthers:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Include other layouts")
+        GameTooltip:AddLine("Also bank items from your other saved layouts. Only the selected layout's Keep choices are respected.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.includeOthers:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    local includeLabel = Style.Font(sidebar, nil, "Include other\nlayouts")
+    includeLabel:SetPoint("LEFT", f.includeOthers, "RIGHT", 7, 0)
+    includeLabel:SetWidth(100)
     f.undo = Style.Button(f, "Previous layout", 126, 28, undo)
     f.undo:SetPoint("BOTTOMLEFT", 24, 28)
 
@@ -590,7 +609,7 @@ refresh = function()
     local snapshot = currentLayout().snapshot
     refreshLayoutList()
     panel.save:SetEnabled(not job)
-    panel.bank:SetEnabled(not job and snapshot ~= nil and usableBank())
+    panel.bank:SetEnabled(not job and ns.Layouts.DepositSnapshot(LakoBagRestoreDB) ~= nil and usableBank())
     panel.restore:SetEnabled(not job and snapshot ~= nil and usableBank())
     panel.stop:SetEnabled(job ~= nil)
     panel.undo:SetEnabled(not job and currentLayout().previous ~= nil)
@@ -599,6 +618,8 @@ refresh = function()
     if not panel.slotCount:HasFocus() then panel.slotCount:SetNumber(currentLayout().saveSlotCount or 0) end
     panel.fromBottom:SetEnabled(not job)
     panel.fromBottom:SetChecked(currentLayout().saveFromBottom or false)
+    panel.includeOthers:SetEnabled(not job)
+    panel.includeOthers:SetChecked(currentLayout().includeOtherLayouts or false)
     panel.summary:SetText(snapshot and ("Saved " .. snapshot.saved .. "  |  " .. #snapshot.entries
         .. " stacks\n" .. (snapshot.selectedSlots and (snapshot.selectedSlots .. " slots from "
             .. (snapshot.fromBottom and "bottom" or "top") .. ". ") or "")
@@ -677,7 +698,7 @@ local function debugReport()
         DEFAULT_CHAT_FRAME:AddMessage("|cffed655bLakoBagRestore:|r " .. message)
     end
     local version, build, _, interface = GetBuildInfo()
-    debugPrint("v1.1.2; client " .. version .. " (" .. build .. "); interface " .. interface)
+    debugPrint("v1.1.3; client " .. version .. " (" .. build .. "); interface " .. interface)
     debugPrint("Bank event=" .. tostring(bankOpen) .. "; usable=" .. tostring(usableBank()))
     local ids = bankIDs()
     debugPrint("Personal bank containers: " .. table.concat(ids, ", "))

@@ -465,6 +465,50 @@ check(slots["0:8"].n == 2 and slots["5:1"].n == 5,
     "changing reagent bag does not block ordinary inventory restore")
 sizes[5] = nil
 
+-- Include-other-layouts changes banking only; Keep comes from the selection.
+clear()
+slots["0:1"], slots["0:2"], slots["0:3"], slots["0:4"] =
+    {id = 111, n = 2}, {id = 222, n = 3}, {id = 333, n = 1}, {id = 444, n = 7}
+command("save")
+local allItems = ns.Core.Copy(active().snapshot)
+local selectedLayout = active()
+selectedLayout.snapshot.entries = {ns.Core.Copy(allItems.entries[1]), ns.Core.Copy(allItems.entries[4])}
+selectedLayout.snapshot.entries[1].keep = true
+selectedLayout.snapshot.entries[2].count = 2
+local otherLayout = ns.Layouts.Create(LakoBagRestoreDB, "Other")
+otherLayout.snapshot = ns.Core.Copy(allItems)
+otherLayout.snapshot.entries = {ns.Core.Copy(allItems.entries[2]), ns.Core.Copy(allItems.entries[4])}
+otherLayout.snapshot.entries[1].keep = true
+otherLayout.snapshot.entries[2].count = 5
+ns.Layouts.Select(LakoBagRestoreDB, selectedLayout.id)
+if window:IsShown() then command("") end
+command("")
+check(not window.includeOthers:GetChecked(), "include-other-layouts defaults off")
+window.includeOthers:SetChecked(true)
+window.includeOthers.scripts.OnClick(window.includeOthers)
+check(selectedLayout.includeOtherLayouts, "checkbox preference saved on selected layout")
+command("bank")
+check(not window.includeOthers.enabled, "include checkbox disabled during transfer")
+window.includeOthers:SetChecked(false)
+window.includeOthers.scripts.OnClick(window.includeOthers)
+check(selectedLayout.includeOtherLayouts, "pending transfer preference cannot change")
+step(5)
+check(slots["0:1"].n == 2 and not slots["0:2"], "selected Keep protects items; other layout Keep is ignored")
+check(slots["0:4"].n == 2 and slots["0:3"].id == 333,
+    "shared item count is not duplicated and unrelated items stay carried")
+command("restore"); step(3)
+check(not slots["0:2"] and slots["0:4"].n == 2, "Restore still uses only selected layout")
+window.layoutRows[2].scripts.OnClick(window.layoutRows[2])
+check(not window.includeOthers:GetChecked(), "other layout has independent checkbox setting")
+window.layoutRows[1].scripts.OnClick(window.layoutRows[1])
+check(window.includeOthers:GetChecked(), "switching back restores checkbox preference")
+ns.Layouts.Create(LakoBagRestoreDB, "Empty")
+if window:IsShown() then command("") end
+command("")
+window.includeOthers:SetChecked(true); window.includeOthers.scripts.OnClick(window.includeOthers)
+check(window.bank.enabled and not window.restore.enabled,
+    "empty selection can bank other saved layouts without enabling empty restore")
+
 local sourceFrames, listeners, styled = {}, {}, {}
 local function nativeBank()
     local bank = CreateFrame("Frame", nil, UIParent)

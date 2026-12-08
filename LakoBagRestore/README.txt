@@ -1,4 +1,4 @@
-LakoBagRestore 1.1.2
+LakoBagRestore 1.1.3
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
@@ -45,6 +45,19 @@ confirmation, and /lb undelete recovers the last deleted layout.
 Each layout keeps its own slot count, direction, Keep selections and previous
 save. Switching layouts does not move items. Layout editing and switching are
 disabled while a transfer runs. The list scrolls when you have many layouts.
+
+INCLUDE OTHER LAYOUTS
+The checkbox underneath Count from bottom is off by default. When checked,
+Put in Bank also deposits items from every other saved layout, in addition
+to the selected layout. Only the currently selected layout's Keep selections
+protect items; Keep selections in the other layouts are ignored.
+
+The checkbox preference is remembered separately for each layout and takes
+effect on the next Put in Bank click. Shared saved stacks are not counted
+multiple times. Distinct equipment copies are included when identifiable.
+Unsaved/deleted layouts and previous-save backups are not included. The
+reagent bag stays excluded. Restore Inventory still uses only the selected
+layout, regardless of this checkbox.
 
 Your old single save becomes Layout 1 automatically, preserving the saved
 items, Keep choices, slot range and previous save. Updating does not replace

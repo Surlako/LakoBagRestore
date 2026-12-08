@@ -53,4 +53,46 @@ check(#migrated.previous.entries == 1 and migrated.saveSlotCount == 6,
     "clean backup while retaining configured slot limit")
 Store.Initialize(legacy)
 check(migrated.snapshot.selectedSlots == 2, "reagent migration happens once")
+local banking = {}
+local main = Store.Active(banking)
+main.snapshot = {entries = {
+    {key = "item:1", count = 4, keep = true},
+    {key = "item:2", count = 3}, {key = "item:2", count = 2},
+}}
+local extra = assert(Store.Create(banking, "Other"))
+extra.snapshot = {entries = {
+    {key = "item:1", count = 20}, {key = "item:2", count = 4},
+    {key = "item:3:100", count = 2, keep = true},
+    {key = "item:3:200", count = 1},
+    {key = "item:99", count = 5, bag = 5, address = "5:1"},
+}}
+Store.Create(banking, "Unsaved")
+Store.Select(banking, main.id)
+check(Store.DepositSnapshot(banking) == main.snapshot, "other layouts disabled by default")
+main.includeOtherLayouts = true
+local combined = Store.DepositSnapshot(banking)
+local byKey = {}
+for _, entry in ipairs(combined.entries) do byKey[entry.key] = entry end
+check(#combined.entries == 4 and not byKey["item:99"], "include saved layouts only and exclude reagent entries")
+check(byKey["item:1"].count == 20 and byKey["item:2"].count == 5, "shared items use maximum total per layout")
+check(byKey["item:1"].keep and not byKey["item:3:100"].keep, "only current layout Keep choices protect items")
+check(byKey["item:3:100"] and byKey["item:3:200"], "distinct enchants stay separate")
+check(main.snapshot.entries[1].count == 4 and extra.snapshot.entries[3].keep, "combined plan does not mutate real saves")
+Store.Select(banking, extra.id)
+check(Store.DepositSnapshot(banking) == extra.snapshot and main.includeOtherLayouts, "checkbox preference belongs to each layout")
+extra.includeOtherLayouts = true
+local switched = Store.DepositSnapshot(banking)
+local switchedByKey = {}
+for _, entry in ipairs(switched.entries) do switchedByKey[entry.key] = entry end
+check(not switchedByKey["item:1"].keep and switchedByKey["item:3:100"].keep, "Keep protection follows selected layout")
+local gear = {}
+local gearOne = Store.Active(gear)
+gearOne.includeOtherLayouts = true
+gearOne.snapshot = {entries = {{key = "item:77", count = 1, maxStack = 1, guid = "Gear-A"}}}
+local gearTwo = Store.Create(gear, "Second copy")
+gearTwo.snapshot = {entries = {{key = "item:77", count = 1, maxStack = 1, guid = "Gear-B"}}}
+local gearShared = Store.Create(gear, "Same copy")
+gearShared.snapshot = ns.Core.Copy(gearOne.snapshot)
+Store.Select(gear, gearOne.id)
+check(Store.DepositSnapshot(gear).entries[1].count == 2, "distinct gear copies counted once each across layouts")
 return checks

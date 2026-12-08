@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.3
+
+- Added Include other layouts below Count from bottom. When checked, Put in
+  Bank includes items from the selected layout and the other saved layouts.
+- Only the selected layout's Keep choices protect items; other Keep choices
+  are ignored. The checkbox defaults off and is remembered per layout.
+- Avoids double-counting shared saved items. Restore remains limited to the
+  selected layout, and reagent bags remain excluded.
+
 ## 1.1.2
 
 - Removed the fixed quarter-second confirmation delay, polls active transfers

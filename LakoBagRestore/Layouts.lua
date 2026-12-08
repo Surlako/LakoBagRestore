@@ -61,6 +61,55 @@ function Layouts.Active(db)
     Layouts.Initialize(db)
     return find(db, db.activeLayoutID)
 end
+function Layouts.DepositSnapshot(db)
+    local active = Layouts.Active(db)
+    if not active.includeOtherLayouts then return active.snapshot end
+    local combined = {entries = {}}
+    local byKey, gearGUIDs, found = {}, {}, false
+    local activeKeeps = {}
+    for _, entry in ipairs(active.snapshot and active.snapshot.entries or {}) do
+        if entry.keep then activeKeeps[entry.key] = true end
+    end
+    -- Add the active layout first so its saved positions remain preferred.
+    local included = {active}
+    for _, layout in ipairs(db.layouts) do
+        if layout.id ~= active.id then included[#included + 1] = layout end
+    end
+    for _, layout in ipairs(included) do
+        if layout.snapshot then
+            found = true
+            local totals = {}
+            for _, entry in ipairs(layout.snapshot.entries) do
+                if entry.bag ~= 5 and not (entry.address and entry.address:match("^5:")) then
+                    local combinedEntry = byKey[entry.key]
+                    if not combinedEntry then
+                        combinedEntry = ns.Core.Copy(entry)
+                        combinedEntry.count = 0
+                        combinedEntry.keep = activeKeeps[entry.key] or false
+                        byKey[entry.key] = combinedEntry
+                        combined.entries[#combined.entries + 1] = combinedEntry
+                    end
+                    totals[entry.key] = (totals[entry.key] or 0) + entry.count
+                    if entry.maxStack == 1 and entry.guid then
+                        gearGUIDs[entry.key] = gearGUIDs[entry.key] or {}
+                        gearGUIDs[entry.key][entry.guid] = true
+                    end
+                end
+            end
+            -- Layouts can describe the same stack. Use the largest saved total
+            -- per item variant, rather than summing overlapping layouts.
+            for key, count in pairs(totals) do byKey[key].count = math.max(byKey[key].count, count) end
+        end
+    end
+    -- Distinct, non-stackable equipment copies can belong to different layouts.
+    -- Their stable GUIDs distinguish them from one shared copy saved repeatedly.
+    for key, guids in pairs(gearGUIDs) do
+        local count = 0
+        for _ in pairs(guids) do count = count + 1 end
+        byKey[key].count = math.max(byKey[key].count, count)
+    end
+    return found and combined or nil
+end
 function Layouts.Select(db, id)
     Layouts.Initialize(db)
     local layout = find(db, id)
