@@ -1,4 +1,4 @@
-LakoBagRestore 1.0.3
+LakoBagRestore 1.0.4
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
@@ -17,7 +17,9 @@ top-left bank buttons. Clicking that bank button toggles the addon window.
    potions, tools, etc. The normal Hearthstone is kept by default.
    Keep applies to all identical stacks of that item, including other saved
    stacks. Items with different enchants or suffixes are treated separately.
-4. Open your personal bank at a banker. The addon window opens automatically.
+4. Open your personal bank at a banker, then click the restore-arrow button
+   beside Baganator's top-left buttons to open the addon. It never opens
+   automatically when you visit a banker. /lb also opens it manually.
 5. Click Put in Bank. Saved item types are deposited, up to their saved
    quantities. Checked Keep items stay in your bags. Equipped gear stays worn.
 6. Go farming, then sell/unload enough loot to make room for the returning items.

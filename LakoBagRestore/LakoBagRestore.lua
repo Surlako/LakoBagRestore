@@ -422,7 +422,7 @@ local function initializeUI()
 end
 local function debugReport()
     local version, build, _, interface = GetBuildInfo()
-    say("v1.0.3; client " .. version .. " (" .. build .. "); interface " .. interface)
+    say("v1.0.4; client " .. version .. " (" .. build .. "); interface " .. interface)
     say("Bank event=" .. tostring(bankOpen) .. "; usable=" .. tostring(usableBank()))
     local ids = bankIDs()
     say("Personal bank containers: " .. table.concat(ids, ", "))
@@ -460,7 +460,9 @@ events:SetScript("OnEvent", function(_, event, name)
         bankOpen = true
         -- The addon uses the bank interaction event, not BankFrame:IsShown();
         -- bag addons often hide Blizzard's bank while the banker is still open.
-        show()
+        -- Refresh banking controls without opening the window. Opening is an
+        -- explicit action through the bank shortcut or /lb.
+        refresh()
     elseif event == "BANKFRAME_CLOSED" then
         bankOpen = false
         if job then stop("Stopped because the bank closed.") end

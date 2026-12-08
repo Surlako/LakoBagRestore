@@ -22,6 +22,7 @@ For a manual install, download the `LakoBagRestore-vX.Y.Z-forever.zip` asset fro
 Open the window with the **restore-arrow icon beside Baganator's top-left bank
 buttons**, or type `/lb`. The bank shortcut inherits Baganator's current skin
 and stays aligned when its bank view or skin changes.
+Opening the bank does not automatically open the addon window.
 
 1. Arrange your bags, type `/lb`, and click **Save layout**.
 2. Tick **Keep** beside supplies you need while farming. The Hearthstone is kept

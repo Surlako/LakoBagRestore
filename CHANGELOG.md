@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4
+
+- Opening the bank no longer automatically opens the addon window. Use the
+  Baganator bank shortcut (or `/lb`) to open it manually.
+
 ## 1.0.3
 
 - Renamed the banking button to **Put in Bank** and the restore button to

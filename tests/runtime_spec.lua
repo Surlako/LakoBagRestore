@@ -163,6 +163,12 @@ end
 loadController()
 event("ADDON_LOADED", "LakoBagRestore")
 clear()
+check(not LakoBagRestoreFrame or not LakoBagRestoreFrame:IsShown(), "bank interaction does not open addon")
+command("")
+check(LakoBagRestoreFrame:IsShown(), "manual command opens addon")
+command("")
+event("BANKFRAME_OPENED")
+check(not LakoBagRestoreFrame:IsShown(), "bank interaction leaves manually closed addon hidden")
 slots["0:1"], slots["0:2"], slots["0:3"] = {id = 1, n = 7}, {id = 1, n = 8}, {id = 6948, n = 1}
 command("save")
 check(#LakoBagRestoreDB.snapshot.entries == 3, "snapshot occupied slots")
