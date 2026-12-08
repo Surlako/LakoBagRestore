@@ -17,7 +17,7 @@ function Core.Address(bag, slot) return bag .. ":" .. slot end
 function Core.SelectSaveSlots(state, count, fromBottom)
     local carried = {}
     for _, slot in ipairs(state) do
-        if not slot.bank then carried[#carried + 1] = slot end
+        if not slot.bank and slot.bag >= 0 and slot.bag <= 4 then carried[#carried + 1] = slot end
     end
     count = math.max(0, math.floor(tonumber(count) or 0))
     if count == 0 or count >= #carried then return carried end

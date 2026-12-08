@@ -35,4 +35,22 @@ check(third.id >= newID and third.id ~= two.id, "IDs are not reused after deleti
 assert(Store.Delete(db, one.id)); assert(Store.Delete(db, third.id))
 check(#db.layouts == 1 and not Store.Active(db).snapshot, "deleting last layout leaves a safe empty selection")
 check(Store.Undelete(db).snapshot == nil, "recover last deleted empty layout")
+local regular = {bag = 0, address = "0:8", itemID = 111, count = 2}
+local reagent = {bag = 5, address = "5:1", itemID = 999, count = 4}
+local function legacySnapshot(bottom)
+    return {entries = {ns.Core.Copy(regular), ns.Core.Copy(reagent)},
+        configs = {[0] = {size = 8, family = 0}, [5] = {size = 4, family = 0}},
+        selectedSlots = 6, fromBottom = bottom}
+end
+local legacy = {snapshot = legacySnapshot(true), previous = legacySnapshot(false), saveSlotCount = 6}
+Store.Initialize(legacy)
+local migrated = Store.Active(legacy)
+check(#migrated.snapshot.entries == 1 and migrated.snapshot.entries[1].itemID == 111,
+    "remove reagent entries from existing save without touching ordinary items")
+check(migrated.snapshot.configs[5] == nil and migrated.snapshot.selectedSlots == 2,
+    "remove reagent capacity from saved bottom range")
+check(#migrated.previous.entries == 1 and migrated.saveSlotCount == 6,
+    "clean backup while retaining configured slot limit")
+Store.Initialize(legacy)
+check(migrated.snapshot.selectedSlots == 2, "reagent migration happens once")
 return checks

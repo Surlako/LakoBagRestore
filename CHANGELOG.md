@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.2
+
+- Removed the fixed quarter-second confirmation delay, polls active transfers
+  more frequently, and sends the next move as soon as the prior result is
+  confirmed and unlocked. Keeps one move in flight at a time.
+- Excludes the reagent bag from all saves, top/bottom slot counts and transfers.
+- Removes reagent-bag entries/configurations from existing saves and backups
+  while preserving normal-bag entries and named layouts.
+
 ## 1.1.1
 
 - Fixed banking being blocked by uncached, unrelated bank items. Uses the

@@ -5,6 +5,7 @@ local function check(value, label) assert(value, label); checks = checks + 1 end
 local frames, chat, clock, cursor, origin, combat, open = {}, {}, 0, nil, nil, false, false
 local sizes, slots, lockedUntil = {[0] = 8, [6] = 8, [7] = 4}, {}, {}
 local operations, refuse, onPickup, currentCount = {}, false, nil, 0
+local lockDelay = 0.4
 local Frame = {}
 Frame.__index = Frame
 local noop = function() end
@@ -130,7 +131,7 @@ C_Container = {
         cursor, origin = clone(slots[key]), key
         slots[key].n = slots[key].n - n
         cursor.n = n
-        lockedUntil[key] = clock + 0.4
+        lockedUntil[key] = clock + lockDelay
         operations[#operations + 1] = "split"
     end,
     PickupContainerItem = function(bag, slot)
@@ -145,11 +146,12 @@ C_Container = {
                 check(destination.n + cursor.n <= 20, "merge capacity")
                 destination.n, cursor = destination.n + cursor.n, nil
             else slots[key], cursor = cursor, destination end
-            lockedUntil[key] = clock + 0.4
+            lockedUntil[key] = clock + lockDelay
         else
+            check((lockedUntil[key] or 0) <= clock, "never pick up a locked source")
             check(slots[key] ~= nil, "pickup an existing item")
             cursor, slots[key], origin = slots[key], nil, key
-            lockedUntil[key] = clock + 0.4
+            lockedUntil[key] = clock + lockDelay
         end
         operations[#operations + 1] = "pickup"
     end,
@@ -159,17 +161,19 @@ local function event(event, ...)
         if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
     end
 end
-local function step(seconds)
-    for i = 1, math.ceil(seconds / 0.1) do
-        clock = clock + 0.1
+local function step(seconds, delta)
+    delta = delta or 0.1
+    for i = 1, math.ceil(seconds / delta) do
+        clock = clock + delta
         for _, f in ipairs(frames) do
-            if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 0.1) end
+            if f.scripts.OnUpdate then f.scripts.OnUpdate(f, delta) end
         end
     end
 end
 local function command(text) SlashCmdList.LAKOBAGRESTORE(text) end
 local function active() return ns.Layouts.Active(LakoBagRestoreDB) end
 local function clear()
+    lockDelay = 0.4
     slots, lockedUntil, operations, cursor, combat, refuse, onPickup = {}, {}, {}, nil, false, false, nil
     open = true
     LakoBagRestoreDB = {}
@@ -423,6 +427,43 @@ window.delete.scripts.OnClick(window.delete)
 check(dialog.overlay:IsShown(), "confirmation dims and blocks the underlying window")
 dialog.cancel.scripts.OnClick(dialog.cancel)
 check(not dialog.overlay:IsShown(), "cancel removes modal overlay")
+
+-- Fast confirmations move promptly; real server locks still gate each move.
+clear()
+lockDelay = 0
+for i = 1, 6 do slots["0:" .. i] = {id = 100 + i, n = 1} end
+command("save"); command("bank"); step(0.2, 0.01)
+check(not slots["0:1"] and not slots["0:6"] and window.save.enabled,
+    "six immediate confirmations bank within 0.2s without fixed per-item delay")
+command("restore"); step(0.2, 0.01)
+check(slots["0:1"].id == 101 and slots["0:6"].id == 106 and window.save.enabled,
+    "six immediate confirmations restore within 0.2s")
+clear()
+slots["0:1"], slots["0:2"] = {id = 1, n = 1}, {id = 2, n = 1}
+command("save"); command("bank"); step(0.2, 0.01)
+check(slots["0:2"] and #operations == 2, "server lock delays the next move")
+step(1, 0.01)
+check(not slots["0:2"] and window.save.enabled, "transfer resumes immediately after locks clear")
+
+clear()
+sizes[5] = 4
+slots["0:8"], slots["5:1"], slots["5:4"] = {id = 111, n = 2}, {id = 111, n = 5}, {id = 999, n = 3}
+command("")
+window.slotCount:SetText("2"); window.slotCount.scripts.OnTextChanged(window.slotCount, true)
+window.fromBottom:SetChecked(true); window.fromBottom.scripts.OnClick(window.fromBottom)
+command("save")
+check(#active().snapshot.entries == 1 and active().snapshot.entries[1].bag == 0
+    and active().snapshot.entries[1].slot == 8 and active().snapshot.selectedSlots == 2,
+    "bottom slot limit always excludes reagent bag")
+check(active().snapshot.configs[5] == nil, "reagent bag not part of saved bag configuration")
+command("bank"); step(3)
+check(not slots["0:8"] and slots["5:1"].n == 5 and slots["5:4"].n == 3,
+    "banking leaves reagent bag untouched even for identical item types")
+sizes[5] = 12
+command("restore"); step(3)
+check(slots["0:8"].n == 2 and slots["5:1"].n == 5,
+    "changing reagent bag does not block ordinary inventory restore")
+sizes[5] = nil
 
 local sourceFrames, listeners, styled = {}, {}, {}
 local function nativeBank()

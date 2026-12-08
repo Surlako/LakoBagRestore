@@ -50,10 +50,16 @@ confirmation; `/lb undelete` recovers the most recently deleted layout. Existing
 single-layout saves migrate to **Layout 1** automatically, including their backup
 and range settings. `/lb debug` prints useful troubleshooting details.
 
-The slot count spans the combined carried bags and includes empty slots.
+The slot count spans the combined ordinary carried bags and includes empty
+slots. The reagent bag is always excluded, including when counting from the
+bottom. It is also left untouched by bank/restore transfers.
 Changing the count or direction takes effect the next time you save; existing
 layouts are preserved until then. Range selection follows physical slot order
 (use Single view with sorting off), independently of visual category grouping.
+
+Transfers advance as soon as each move is confirmed and unlocked, without a
+fixed per-item delay. Existing saved reagent-bag entries are removed on upgrade;
+the other saved items and layout names are retained.
 
 The window uses a compact sidebar and a list with Keep, item, quantity and
 bag/slot columns. When EllesmereUI's skinning API is available, the window and

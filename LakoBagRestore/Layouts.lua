@@ -7,6 +7,27 @@ local function find(db, id)
         if layout.id == id then return layout, index end
     end
 end
+local function removeReagentSlots(snapshot)
+    if not snapshot then return end
+    local reagent = snapshot.configs and snapshot.configs[5]
+    if reagent and snapshot.selectedSlots then
+        local normalCapacity = 0
+        for bag = 0, 4 do
+            local config = snapshot.configs[bag]
+            normalCapacity = normalCapacity + (config and config.size or 0)
+        end
+        if snapshot.fromBottom then
+            snapshot.selectedSlots = math.max(0, snapshot.selectedSlots - reagent.size)
+        else snapshot.selectedSlots = math.min(snapshot.selectedSlots, normalCapacity) end
+    end
+    if snapshot.configs then snapshot.configs[5] = nil end
+    for index = #(snapshot.entries or {}), 1, -1 do
+        local entry = snapshot.entries[index]
+        if entry.bag == 5 or (entry.address and entry.address:match("^5:")) then
+            table.remove(snapshot.entries, index)
+        end
+    end
+end
 function Layouts.Initialize(db)
     if not db.layouts then
         -- Migrate the original single save, including its backup and settings.
@@ -24,6 +45,17 @@ function Layouts.Initialize(db)
         db.nextLayoutID = nextID + 1
     end
     if not find(db, db.activeLayoutID) then db.activeLayoutID = db.layouts[1].id end
+    if not db.reagentBagExcluded then
+        for _, layout in ipairs(db.layouts) do
+            removeReagentSlots(layout.snapshot)
+            removeReagentSlots(layout.previous)
+        end
+        if db.deletedLayout then
+            removeReagentSlots(db.deletedLayout.layout.snapshot)
+            removeReagentSlots(db.deletedLayout.layout.previous)
+        end
+        db.reagentBagExcluded = true
+    end
 end
 function Layouts.Active(db)
     Layouts.Initialize(db)

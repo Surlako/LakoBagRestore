@@ -91,6 +91,11 @@ do -- Slot limits count empty physical slots and span bag boundaries.
     check(#Core.SelectSaveSlots(s, 0, true) == 6, "zero saves all carried slots")
     check(#Core.SelectSaveSlots(s, 100, false) == 6, "oversized limit clamps to capacity")
     check(#Core.SelectSaveSlots(s, nil, false) == 6, "existing settings default to all")
+    local reagent = {address = "5:1", bag = 5, slot = 1, bank = false, family = 0, item = item(99)}
+    table.insert(s, 7, reagent)
+    check(#Core.SelectSaveSlots(s, 0, false) == 6, "reagent slots excluded from save-all")
+    local tail = Core.SelectSaveSlots(s, 2, true)
+    check(tail[1] == s[5] and tail[2] == s[6], "reagent slots excluded before bottom counting")
     local duplicate = state(3, 2)
     duplicate[1].item, duplicate[3].item = item(1, 5), item(1, 5)
     local saved = snapshot({duplicate[3]})

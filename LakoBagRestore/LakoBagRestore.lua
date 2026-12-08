@@ -20,12 +20,8 @@ local function familyOf(link)
     return fn and fn(link) or 0
 end
 local function bagIDs()
-    local result = {0, 1, 2, 3, 4}
-    local reagent = Enum.BagIndex and Enum.BagIndex.ReagentBag
-    if reagent and reagent > 4 and containers.GetContainerNumSlots(reagent) > 0 then
-        result[#result + 1] = reagent
-    end
-    return result
+    -- Reagent storage is outside this addon's saved/managed inventory.
+    return {0, 1, 2, 3, 4}
 end
 local function usableBank()
     return bankOpen and C_Bank and C_Bank.CanUseBank(characterBank)
@@ -255,13 +251,16 @@ local function tick()
     local now = GetTime()
     local source, target, err = actionItems(action)
     if job.pending then
-        if not err and now - job.pending >= 0.25 and not (source and source.locked)
+        if not err and not (source and source.locked)
             and not (target and target.locked) and Core.SameItem(source, action.afterSource)
             and Core.SameItem(target, action.afterTarget) then
             job.index = job.index + 1
             job.pending, job.lastMove = nil, now
             setStatus((job.mode == "bank" and "Banking " or "Restoring ")
                 .. (job.index - 1) .. "/" .. #job.plan.actions .. " moves...")
+            -- Send the next move as soon as the previous result is confirmed.
+            -- The next result is still checked on a later update, never in a burst.
+            return tick()
         elseif now - job.pending > 6 then
             stop("Transfer was not confirmed. Check your bags, then run it again.")
         end
@@ -678,7 +677,7 @@ local function debugReport()
         DEFAULT_CHAT_FRAME:AddMessage("|cffed655bLakoBagRestore:|r " .. message)
     end
     local version, build, _, interface = GetBuildInfo()
-    debugPrint("v1.1.1; client " .. version .. " (" .. build .. "); interface " .. interface)
+    debugPrint("v1.1.2; client " .. version .. " (" .. build .. "); interface " .. interface)
     debugPrint("Bank event=" .. tostring(bankOpen) .. "; usable=" .. tostring(usableBank()))
     local ids = bankIDs()
     debugPrint("Personal bank containers: " .. table.concat(ids, ", "))
@@ -734,8 +733,9 @@ events:SetScript("OnEvent", function(_, event, name)
     end
 end)
 events:SetScript("OnUpdate", function(_, delta)
+    if not job then elapsed = 0; return end
     elapsed = elapsed + delta
-    if elapsed < 0.1 then return end
+    if elapsed < 0.02 then return end
     elapsed = 0
     tick()
 end)

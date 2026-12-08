@@ -1,4 +1,4 @@
-LakoBagRestore 1.1.1
+LakoBagRestore 1.1.2
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
@@ -54,7 +54,8 @@ SAVING PART OF YOUR BAGS
 Slots to save limits the physical carried slots considered by Save layout.
 The default 0 means all slots. A positive number selects that many slots from
 the top, or the bottom when Count from bottom is checked. Empty slots count
-toward this limit. The count runs across your combined carried bags; it is
+toward this limit. The reagent bag is always excluded, including from the
+bottom count. The count runs across your combined ordinary carried bags; it is
 not a separate limit for each equipped bag. Bank slots are never included.
 
 Changing these controls applies to the next Save layout action. Existing
@@ -93,8 +94,10 @@ window footer. Hover the footer for missing-item or transfer details.
 Only an explicit /lb debug request prints diagnostic output to chat.
 
 - Works only at an open personal bank; account and guild banks are excluded.
-- Saves carried backpack/bag slots, plus an equipped reagent bag if present.
-  Equipment slots, bag equipment slots and the keyring are excluded.
+- Saves backpack and ordinary carried bag slots. The reagent bag is always
+  excluded from saving, slot counting and item transfers. Existing saved
+  reagent-bag entries are removed automatically, leaving other saved items
+  intact. Equipment slots, bag equipment slots and the keyring are excluded.
 - Missing items are reported in the window; other possible moves still run. Nothing
   is purchased, replaced with a different enchant, equipped, mailed or destroyed.
 - Cannot-bank items stay in your bags and are reported in the window.
@@ -117,6 +120,9 @@ Only an explicit /lb debug request prints diagnostic output to chat.
 - Transfers run sequentially and verify each move before continuing. Item locks
   are allowed to settle. Unexpected inventory changes or unconfirmed moves stop
   the transfer; the addon does not blindly retry a failed operation.
+- Transfers no longer wait a fixed quarter-second per move. The next move
+  starts immediately after a confirmed, unlocked result; actual throughput
+  still depends on the game's response time. No moves are sent while idle.
 - Uncached unrelated bank items do not block transfers. Saved stack metadata
   can be reused, and required missing item data is requested automatically.
   The transfer retries while data loads, for up to 12 seconds. Stop, bank
