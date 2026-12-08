@@ -26,8 +26,8 @@ and stays aligned when its bank view or skin changes.
 1. Arrange your bags, type `/lb`, and click **Save layout**.
 2. Tick **Keep** beside supplies you need while farming. The Hearthstone is kept
    by default. Keep applies to all identical stacks.
-3. At a banker, click **Bank saved**.
-4. After farming, free enough bag space, return to a banker, and click **Restore**.
+3. At a banker, click **Put in Bank**.
+4. After farming, free enough bag space, return to a banker, and click **Restore Inventory**.
 
 Works on physical carried slots and the personal bank. Missing or unbankable
 items are reported. New farming loot stays carried and may be moved aside into

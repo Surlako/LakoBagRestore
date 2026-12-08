@@ -1,4 +1,4 @@
-LakoBagRestore 1.0.2
+LakoBagRestore 1.0.3
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
@@ -18,10 +18,10 @@ top-left bank buttons. Clicking that bank button toggles the addon window.
    Keep applies to all identical stacks of that item, including other saved
    stacks. Items with different enchants or suffixes are treated separately.
 4. Open your personal bank at a banker. The addon window opens automatically.
-5. Click Bank saved. Saved item types are deposited, up to their saved
+5. Click Put in Bank. Saved item types are deposited, up to their saved
    quantities. Checked Keep items stay in your bags. Equipped gear stays worn.
 6. Go farming, then sell/unload enough loot to make room for the returning items.
-7. Return to the banker and click Restore. Saved items are returned to their
+7. Return to the banker and click Restore Inventory. Saved items are returned to their
    physical bag slots with their saved stack sizes, as far as available.
 
 Save layout is a deliberate action: it never automatically replaces your
@@ -65,7 +65,7 @@ BEHAVIOR AND LIMITS
   gear GUIDs are preferred when choosing between available identical donors.
 - New loot of a saved item type may be used for Restore. Surplus quantities
   stay carried, so you need space for extra stacks when splitting them off.
-- Bank saved is an action on the items currently carried: each click can bank
+- Put in Bank is an action on the items currently carried: each click can bank
   up to the saved quantities again. Use Restore after your farming session.
 - Bag capacities and types must match the save for Restore. Re-equip your old
   bags or save a new layout after changing bag sizes/types.

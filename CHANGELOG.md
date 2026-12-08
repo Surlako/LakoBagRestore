@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- Renamed the banking button to **Put in Bank** and the restore button to
+  **Restore Inventory**.
+- Includes the sidebar and summary readability fixes from 1.0.2.
+
 ## 1.0.2
 
 - Fixed sidebar instructions and saved-layout summary drawing underneath their
