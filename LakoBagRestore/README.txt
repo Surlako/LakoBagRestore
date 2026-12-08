@@ -1,4 +1,4 @@
-LakoBagRestore 1.0.8
+LakoBagRestore 1.1.0
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
@@ -28,9 +28,27 @@ top-left bank buttons. Clicking that bank button toggles the addon window.
    physical bag slots with their saved stack sizes, as far as available.
 
 Save layout is a deliberate action: it never automatically replaces your
-saved layout after farming or sorting. A single layout and one previous
-layout are stored separately for each character. Previous layout swaps the
-current save and its backup; it does not move items.
+saved layout after farming or sorting. Multiple named layouts are stored
+separately for each character. Previous layout swaps the selected layout's
+current save and its own backup; it does not move items.
+
+NAMED LAYOUTS
+The right sidebar lists your layouts. Click a name to select it; the selected
+row is marked with a colored strip. Save layout updates that selection.
+Put in Bank and Restore Inventory use the selected layout's saved items.
+
+New layout (below the list) asks for a name and creates an empty layout.
+Then click Save layout to capture the items you want to store in it. Rename
+and Delete are above the list. Names must be unique. Delete asks for
+confirmation, and /lb undelete recovers the last deleted layout.
+
+Each layout keeps its own slot count, direction, Keep selections and previous
+save. Switching layouts does not move items. Layout editing and switching are
+disabled while a transfer runs. The list scrolls when you have many layouts.
+
+Your old single save becomes Layout 1 automatically, preserving the saved
+items, Keep choices, slot range and previous save. Updating does not replace
+your existing layouts.
 
 SAVING PART OF YOUR BAGS
 Slots to save limits the physical carried slots considered by Save layout.
@@ -110,6 +128,7 @@ COMMANDS
 /lb restore          Restore the saved slots and quantities
 /lb stop             Stop further moves
 /lb undo             Select the previous saved layout
+/lb undelete         Recover the most recently deleted named layout
 /lb debug            Print client version and accessible personal-bank IDs
 /lakobagrestore      Long form; supports the same subcommands
 

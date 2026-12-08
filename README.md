@@ -39,8 +39,16 @@ empty bag slots. Combat, closing the bank, or Stop cancels further transfers.
 settings. Category views have their own visual order. Other bag addons can work
 alongside this addon because it uses the game's container APIs.
 
-One layout and its previous save are stored per character. **Previous layout**
-recovers an overwritten save. `/lb debug` prints useful troubleshooting details.
+Named layouts are stored separately per character. The list on the right selects
+which layout **Save layout**, **Put in Bank** and **Restore Inventory** operate on.
+Each layout has its own saved inventory, Keep selections, slot count/direction and
+previous save. **Previous layout** recovers an overwritten save for the selection.
+
+Use **New layout** below the list to create a named slot, then **Save layout** to
+capture your bags. **Rename** and **Delete** sit above the list. Delete asks for
+confirmation; `/lb undelete` recovers the most recently deleted layout. Existing
+single-layout saves migrate to **Layout 1** automatically, including their backup
+and range settings. `/lb debug` prints useful troubleshooting details.
 
 The slot count spans the combined carried bags and includes empty slots.
 Changing the count or direction takes effect the next time you save; existing

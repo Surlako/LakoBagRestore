@@ -89,7 +89,8 @@ local function readState(includeBank)
     return state, configs
 end
 
-local refresh
+local refresh, refreshLayoutList, openLayoutDialog
+local function currentLayout() return ns.Layouts.Active(LakoBagRestoreDB) end
 local function setStatus(message, details)
     status = message
     statusDetails = details or {}
@@ -110,14 +111,15 @@ local function save()
     if not requireIdle() then return end
     local state, configs = readState(false)
     if not state then setStatus(configs); return end
-    local old = LakoBagRestoreDB.snapshot
+    local old = currentLayout().snapshot
     local keep = {}
     if old then
         for _, entry in ipairs(old.entries) do if entry.keep then keep[entry.key] = true end end
     end
-    local selected = Core.SelectSaveSlots(state, LakoBagRestoreDB.saveSlotCount, LakoBagRestoreDB.saveFromBottom)
+    local selected = Core.SelectSaveSlots(state, currentLayout().saveSlotCount, currentLayout().saveFromBottom)
     local snapshot = {version = 1, configs = configs, entries = {}, saved = date("%Y-%m-%d %H:%M"),
-        selectedSlots = #selected, fromBottom = LakoBagRestoreDB.saveFromBottom and true or false}
+        selectedSlots = #selected, slotLimit = currentLayout().saveSlotCount or 0,
+        fromBottom = currentLayout().saveFromBottom and true or false}
     for _, slot in ipairs(selected) do
         if slot.item then
             local entry = Core.Copy(slot.item)
@@ -127,15 +129,15 @@ local function save()
         end
     end
     if #snapshot.entries == 0 then setStatus("No items in the selected slots. Existing layout kept."); return end
-    LakoBagRestoreDB.previous = old
-    LakoBagRestoreDB.snapshot = snapshot
+    currentLayout().previous = old
+    currentLayout().snapshot = snapshot
     setStatus("Saved " .. #snapshot.entries .. " stacks. Tick Keep for items needed while farming.")
     refresh()
 end
 local function undo()
     if not requireIdle() then return end
-    if not LakoBagRestoreDB.previous then setStatus("There is no previous layout."); return end
-    LakoBagRestoreDB.snapshot, LakoBagRestoreDB.previous = LakoBagRestoreDB.previous, LakoBagRestoreDB.snapshot
+    if not currentLayout().previous then setStatus("There is no previous layout."); return end
+    currentLayout().snapshot, currentLayout().previous = currentLayout().previous, currentLayout().snapshot
     setStatus("Previous saved layout selected.")
     refresh()
 end
@@ -154,7 +156,7 @@ local function validateBags(snapshot, configs)
 end
 local function start(mode)
     if not requireIdle() then return end
-    local snapshot = LakoBagRestoreDB.snapshot
+    local snapshot = currentLayout().snapshot
     if not snapshot then setStatus("Save a layout first."); return end
     if not usableBank() then setStatus("Open your personal bank at a banker first."); return end
     local state, configs = readState(true)
@@ -253,11 +255,135 @@ local function tick()
     end
 end
 
+local function selectLayout(id)
+    if job then setStatus("Stop the transfer before switching layouts."); return end
+    if panel then panel.slotCount:ClearFocus() end
+    local layout, err = ns.Layouts.Select(LakoBagRestoreDB, id)
+    if not layout then setStatus(err); return end
+    setStatus("Selected " .. layout.name .. ".")
+    refresh()
+end
+
+openLayoutDialog = function(mode)
+    if job then setStatus("Stop the transfer before editing layouts."); return end
+    panel.slotCount:ClearFocus()
+    local Style = ns.Style
+    local dialog = panel.layoutDialog
+    if not dialog then
+        dialog = CreateFrame("Frame", "LakoBagRestoreLayoutDialog", panel, "BackdropTemplate")
+        panel.layoutDialog = dialog
+        dialog:SetSize(360, 180)
+        dialog:SetPoint("CENTER")
+        dialog:SetFrameStrata("FULLSCREEN_DIALOG")
+        dialog:SetFrameLevel(panel:GetFrameLevel() + 30)
+        dialog:EnableMouse(true)
+        Style.Panel(dialog)
+        dialog.title = Style.Font(dialog, "GameFontNormalLarge")
+        dialog.title:SetPoint("TOPLEFT", 16, -16)
+        dialog.input = Style.Input(dialog, 328, 30)
+        dialog.input:SetPoint("TOPLEFT", 16, -49)
+        dialog.input:SetMaxLetters(32)
+        dialog.message = Style.Font(dialog, nil, nil, true)
+        dialog.message:SetPoint("TOPLEFT", 16, -90)
+        dialog.message:SetSize(328, 40)
+        local function accept()
+            if job then dialog.message:SetText("Stop the transfer first."); return end
+            local layout, err
+            if dialog.mode == "new" then
+                layout, err = ns.Layouts.Create(LakoBagRestoreDB, dialog.input:GetText())
+            elseif dialog.mode == "rename" then
+                layout, err = ns.Layouts.Rename(LakoBagRestoreDB, dialog.layoutID, dialog.input:GetText())
+            else
+                layout, err = ns.Layouts.Delete(LakoBagRestoreDB, dialog.layoutID)
+            end
+            if not layout then dialog.message:SetText(err); return end
+            local kind = dialog.mode
+            dialog.input:ClearFocus()
+            dialog:Hide()
+            if kind == "new" then
+                setStatus("Created " .. layout.name .. ". Click Save layout to capture your bags.")
+            elseif kind == "rename" then setStatus("Renamed layout to " .. layout.name .. ".")
+            else setStatus("Deleted " .. layout.name .. ". Use /lb undelete to recover it.") end
+            refresh()
+        end
+        dialog.confirm = Style.Button(dialog, "Create", 100, 28, accept)
+        dialog.confirm:SetPoint("BOTTOMRIGHT", -128, 16)
+        dialog.cancel = Style.Button(dialog, "Cancel", 100, 28, function()
+            dialog.input:ClearFocus()
+            dialog:Hide()
+        end)
+        dialog.cancel:SetPoint("BOTTOMRIGHT", -16, 16)
+        dialog.input:SetScript("OnEnterPressed", accept)
+        dialog.input:SetScript("OnEscapePressed", function(self) self:ClearFocus(); dialog:Hide() end)
+        dialog:SetScript("OnHide", function(self) self.input:ClearFocus() end)
+        table.insert(UISpecialFrames, "LakoBagRestoreLayoutDialog")
+    end
+    local layout = currentLayout()
+    dialog.mode, dialog.layoutID = mode, layout.id
+    dialog.title:SetText(mode == "new" and "New layout" or mode == "rename" and "Rename layout" or "Delete layout")
+    dialog.confirm:SetText(mode == "new" and "Create" or mode == "rename" and "Rename" or "Delete")
+    if mode == "delete" then
+        dialog.input:ClearFocus()
+        dialog.input:Hide()
+        dialog.message:SetText("Delete \"" .. layout.name .. "\"?\nYour other layouts will be kept.")
+    else
+        dialog.input:Show()
+        dialog.input:SetText(mode == "new" and ns.Layouts.DefaultName(LakoBagRestoreDB) or layout.name)
+        dialog.message:SetText(mode == "new" and "Create a layout, then click Save layout to capture your bags."
+            or "Enter a unique layout name.")
+    end
+    dialog:Show()
+    if mode ~= "delete" then dialog.input:SetFocus(); dialog.input:HighlightText() end
+end
+
+refreshLayoutList = function()
+    local active = currentLayout()
+    panel.rename:SetEnabled(not job)
+    panel.delete:SetEnabled(not job)
+    panel.newLayout:SetEnabled(not job)
+    for _, row in ipairs(panel.layoutRows) do row:Hide() end
+    panel.layoutContent:SetHeight(math.max(1, #LakoBagRestoreDB.layouts * 34))
+    for index, layout in ipairs(LakoBagRestoreDB.layouts) do
+        local row = panel.layoutRows[index]
+        if not row then
+            row = ns.Style.Button(panel.layoutContent, "", 166, 30, function(self)
+                selectLayout(self.layoutID)
+            end)
+            panel.layoutRows[index] = row
+            row:SetPoint("TOPLEFT", 0, -(index - 1) * 34)
+            local label = row:GetFontString()
+            label:ClearAllPoints()
+            label:SetPoint("LEFT", 10, 0)
+            label:SetWidth(146)
+            label:SetJustifyH("LEFT")
+            row.selection = CreateFrame("Frame", nil, row)
+            row.selection:SetPoint("TOPLEFT", 1, -1)
+            row.selection:SetPoint("BOTTOMLEFT", 1, 1)
+            row.selection:SetWidth(3)
+            local accent = row.selection:CreateTexture(nil, "ARTWORK")
+            accent:SetAllPoints()
+            accent:SetColorTexture(0.35, 0.75, 0.83, 1)
+            row:HookScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(self.layoutName)
+                GameTooltip:AddLine(self.hasSnapshot and "Click to select this saved layout." or "Not saved yet. Select it, then click Save layout.", 1, 1, 1, true)
+                GameTooltip:Show()
+            end)
+            row:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+        row.layoutID, row.layoutName, row.hasSnapshot = layout.id, layout.name, layout.snapshot ~= nil
+        row:SetText(layout.name)
+        row:SetEnabled(not job)
+        if layout.id == active.id then row.selection:Show() else row.selection:Hide() end
+        row:Show()
+    end
+end
+
 local function createPanel()
     local Style = ns.Style
     local f = CreateFrame("Frame", "LakoBagRestoreFrame", UIParent, "BackdropTemplate")
     panel = f
-    f:SetSize(680, 538)
+    f:SetSize(900, 538)
     f:SetPoint("CENTER", 0, 0)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
@@ -302,14 +428,14 @@ local function createPanel()
     f.slotCount:SetPoint("TOPLEFT", 12, -236)
     f.slotCount:SetNumeric(true)
     f.slotCount:SetMaxLetters(4)
-    f.slotCount:SetNumber(LakoBagRestoreDB.saveSlotCount or 0)
+    f.slotCount:SetNumber(currentLayout().saveSlotCount or 0)
     f.slotCount:SetScript("OnTextChanged", function(self, userInput)
         if not userInput or job then return end
         local count = tonumber(self:GetText())
-        if count and count >= 0 then LakoBagRestoreDB.saveSlotCount = math.floor(count) end
+        if count and count >= 0 then currentLayout().saveSlotCount = math.floor(count) end
     end)
     f.slotCount:SetScript("OnEditFocusLost", function(self)
-        self:SetNumber(LakoBagRestoreDB.saveSlotCount or 0)
+        self:SetNumber(currentLayout().saveSlotCount or 0)
     end)
     f.slotCount:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     f.slotCount:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -318,7 +444,7 @@ local function createPanel()
     f.fromBottom = Style.Checkbox(sidebar)
     f.fromBottom:SetPoint("TOPLEFT", 12, -303)
     f.fromBottom:SetScript("OnClick", function(self)
-        if not job then LakoBagRestoreDB.saveFromBottom = self:GetChecked() and true or false end
+        if not job then currentLayout().saveFromBottom = self:GetChecked() and true or false end
     end)
     local bottomLabel = Style.Font(sidebar, nil, "Count from bottom")
     bottomLabel:SetPoint("LEFT", f.fromBottom, "RIGHT", 7, 0)
@@ -328,7 +454,7 @@ local function createPanel()
 
     local summaryBox = CreateFrame("Frame", nil, f, "BackdropTemplate")
     summaryBox:SetPoint("TOPLEFT", 176, -46)
-    summaryBox:SetPoint("TOPRIGHT", -14, -46)
+    summaryBox:SetPoint("TOPRIGHT", f, "TOPLEFT", 666, -46)
     summaryBox:SetHeight(58)
     Style.Panel(summaryBox)
     f.summary = Style.Font(summaryBox, nil, nil)
@@ -340,11 +466,11 @@ local function createPanel()
     local quantity = Style.Font(f, nil, "QTY", true)
     quantity:SetPoint("TOPLEFT", 526, -117)
     local slot = Style.Font(f, nil, "BAG / SLOT", true)
-    slot:SetPoint("TOPRIGHT", -38, -117)
+    slot:SetPoint("TOPRIGHT", f, "TOPLEFT", 642, -117)
 
     local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 180, -139)
-    scroll:SetPoint("BOTTOMRIGHT", -36, 84)
+    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", 644, 84)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(454, 1)
     scroll:SetScrollChild(content)
@@ -365,6 +491,29 @@ local function createPanel()
         GameTooltip:Show()
     end)
     feedback:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local layoutSidebar = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    layoutSidebar:SetPoint("TOPLEFT", 680, -46)
+    layoutSidebar:SetPoint("BOTTOMRIGHT", -14, 16)
+    Style.Panel(layoutSidebar)
+    local layoutsTitle = Style.Font(layoutSidebar, nil, "SAVED LAYOUTS", true)
+    layoutsTitle:SetPoint("TOPLEFT", 12, -14)
+    f.rename = Style.Button(layoutSidebar, "Rename", 87, 28, function() openLayoutDialog("rename") end)
+    f.rename:SetPoint("TOPLEFT", 12, -38)
+    f.delete = Style.Button(layoutSidebar, "Delete", 87, 28, function() openLayoutDialog("delete") end)
+    f.delete:SetPoint("TOPLEFT", 107, -38)
+    f.newLayout = Style.Button(layoutSidebar, "New layout", 182, 28, function() openLayoutDialog("new") end)
+    f.newLayout:SetPoint("BOTTOMLEFT", 12, 12)
+    local layoutScroll = CreateFrame("ScrollFrame", nil, layoutSidebar, "UIPanelScrollFrameTemplate")
+    layoutScroll:SetPoint("TOPLEFT", 12, -82)
+    layoutScroll:SetPoint("BOTTOMRIGHT", -28, 54)
+    local layoutContent = CreateFrame("Frame", nil, layoutScroll)
+    layoutContent:SetSize(166, 1)
+    layoutScroll:SetScrollChild(layoutContent)
+    Style.Scroll(layoutScroll.ScrollBar)
+    f.layoutContent, f.layoutRows = layoutContent, {}
+    f:SetScript("OnHide", function(self)
+        if self.layoutDialog then self.layoutDialog:Hide() end
+    end)
     table.insert(UISpecialFrames, "LakoBagRestoreFrame")
     local pos = LakoBagRestoreDB.position
     if pos then f:ClearAllPoints(); f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) end
@@ -372,17 +521,18 @@ local function createPanel()
 end
 refresh = function()
     if not panel then return end
-    local snapshot = LakoBagRestoreDB.snapshot
+    local snapshot = currentLayout().snapshot
+    refreshLayoutList()
     panel.save:SetEnabled(not job)
     panel.bank:SetEnabled(not job and snapshot ~= nil and usableBank())
     panel.restore:SetEnabled(not job and snapshot ~= nil and usableBank())
     panel.stop:SetEnabled(job ~= nil)
-    panel.undo:SetEnabled(not job and LakoBagRestoreDB.previous ~= nil)
+    panel.undo:SetEnabled(not job and currentLayout().previous ~= nil)
     panel.slotCount:EnableMouse(not job)
     if job then panel.slotCount:ClearFocus() end
-    if not panel.slotCount:HasFocus() then panel.slotCount:SetNumber(LakoBagRestoreDB.saveSlotCount or 0) end
+    if not panel.slotCount:HasFocus() then panel.slotCount:SetNumber(currentLayout().saveSlotCount or 0) end
     panel.fromBottom:SetEnabled(not job)
-    panel.fromBottom:SetChecked(LakoBagRestoreDB.saveFromBottom or false)
+    panel.fromBottom:SetChecked(currentLayout().saveFromBottom or false)
     panel.summary:SetText(snapshot and ("Saved " .. snapshot.saved .. "  |  " .. #snapshot.entries
         .. " stacks\n" .. (snapshot.selectedSlots and (snapshot.selectedSlots .. " slots from "
             .. (snapshot.fromBottom and "bottom" or "top") .. ". ") or "")
@@ -427,7 +577,7 @@ refresh = function()
             row.keep:SetScript("OnClick", function(self)
                 if job then return end
                 local checked = self:GetChecked() and true or false
-                for _, other in ipairs(LakoBagRestoreDB.snapshot.entries) do
+                for _, other in ipairs(currentLayout().snapshot.entries) do
                     if other.key == self:GetParent().entry.key then other.keep = checked end
                 end
                 refresh()
@@ -461,12 +611,12 @@ local function debugReport()
         DEFAULT_CHAT_FRAME:AddMessage("|cffed655bLakoBagRestore:|r " .. message)
     end
     local version, build, _, interface = GetBuildInfo()
-    debugPrint("v1.0.8; client " .. version .. " (" .. build .. "); interface " .. interface)
+    debugPrint("v1.1.0; client " .. version .. " (" .. build .. "); interface " .. interface)
     debugPrint("Bank event=" .. tostring(bankOpen) .. "; usable=" .. tostring(usableBank()))
     local ids = bankIDs()
     debugPrint("Personal bank containers: " .. table.concat(ids, ", "))
     for _, bag in ipairs(ids) do debugPrint("Container " .. bag .. ": " .. containers.GetContainerNumSlots(bag) .. " slots") end
-    debugPrint("Saved layout=" .. tostring(LakoBagRestoreDB.snapshot ~= nil) .. "; transfer=" .. tostring(job ~= nil))
+    debugPrint("Saved layout=" .. tostring(currentLayout().snapshot ~= nil) .. "; transfer=" .. tostring(job ~= nil))
 end
 
 SLASH_LAKOBAGRESTORE1, SLASH_LAKOBAGRESTORE2 = "/lb", "/lakobagrestore"
@@ -478,10 +628,15 @@ SlashCmdList.LAKOBAGRESTORE = function(text)
     elseif cmd == "restore" then start("restore")
     elseif cmd == "stop" then stop("Stopped. Run the transfer again to continue.")
     elseif cmd == "undo" then undo()
+    elseif cmd == "undelete" then
+        if job then setStatus("Stop the transfer before recovering a layout."); return end
+        local layout, err = ns.Layouts.Undelete(LakoBagRestoreDB)
+        setStatus(layout and ("Recovered " .. layout.name .. ".") or err)
+        refresh()
     elseif cmd == "debug" then debugReport()
     elseif cmd == "" then
         togglePanel()
-    else setStatus("/lb: window | save | bank | restore | stop | undo | debug") end
+    else setStatus("/lb: window | save | bank | restore | stop | undo | undelete | debug") end
 end
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("BANKFRAME_OPENED")
@@ -491,6 +646,7 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == addonName then
         LakoBagRestoreDB = LakoBagRestoreDB or {}
+        ns.Layouts.Initialize(LakoBagRestoreDB)
         initialized = true
         initializeUI()
     elseif initialized and (event == "PLAYER_LOGIN" or event == "ADDON_LOADED") then

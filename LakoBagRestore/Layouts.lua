@@ -1,0 +1,102 @@
+local _, ns = ...
+local Layouts = {}
+ns.Layouts = Layouts
+
+local function find(db, id)
+    for index, layout in ipairs(db.layouts or {}) do
+        if layout.id == id then return layout, index end
+    end
+end
+function Layouts.Initialize(db)
+    if not db.layouts then
+        -- Migrate the original single save, including its backup and settings.
+        db.layouts = {{id = 1, name = "Layout 1", snapshot = db.snapshot,
+            previous = db.previous, saveSlotCount = db.saveSlotCount or 0,
+            saveFromBottom = db.saveFromBottom or false}}
+        db.activeLayoutID, db.nextLayoutID = 1, 2
+        db.snapshot, db.previous, db.saveSlotCount, db.saveFromBottom = nil, nil, nil, nil
+    end
+    local nextID = db.nextLayoutID or 1
+    for _, layout in ipairs(db.layouts) do nextID = math.max(nextID, layout.id + 1) end
+    db.nextLayoutID = nextID
+    if #db.layouts == 0 then
+        db.layouts[1] = {id = nextID, name = "Layout 1", saveSlotCount = 0, saveFromBottom = false}
+        db.nextLayoutID = nextID + 1
+    end
+    if not find(db, db.activeLayoutID) then db.activeLayoutID = db.layouts[1].id end
+end
+function Layouts.Active(db)
+    Layouts.Initialize(db)
+    return find(db, db.activeLayoutID)
+end
+function Layouts.Select(db, id)
+    Layouts.Initialize(db)
+    local layout = find(db, id)
+    if not layout then return nil, "That layout is no longer available." end
+    db.activeLayoutID = id
+    return layout
+end
+local function validName(db, name, exceptID)
+    name = tostring(name or ""):match("^%s*(.-)%s*$")
+    if name == "" then return nil, "Enter a layout name." end
+    if #name > 96 or name:find("[%c|]") then return nil, "Use a short name without control or | characters." end
+    for _, layout in ipairs(db.layouts) do
+        if layout.id ~= exceptID and layout.name:lower() == name:lower() then
+            return nil, "A layout with that name already exists."
+        end
+    end
+    return name
+end
+function Layouts.DefaultName(db)
+    Layouts.Initialize(db)
+    local index = #db.layouts + 1
+    while not validName(db, "Layout " .. index) do index = index + 1 end
+    return "Layout " .. index
+end
+function Layouts.Create(db, name)
+    Layouts.Initialize(db)
+    local normalized, err = validName(db, name)
+    if not normalized then return nil, err end
+    local layout = {id = db.nextLayoutID, name = normalized, saveSlotCount = 0, saveFromBottom = false}
+    db.nextLayoutID = db.nextLayoutID + 1
+    db.layouts[#db.layouts + 1] = layout
+    db.activeLayoutID = layout.id
+    return layout
+end
+function Layouts.Rename(db, id, name)
+    Layouts.Initialize(db)
+    local layout = find(db, id)
+    if not layout then return nil, "That layout is no longer available." end
+    local normalized, err = validName(db, name, id)
+    if not normalized then return nil, err end
+    layout.name = normalized
+    return layout
+end
+function Layouts.Delete(db, id)
+    Layouts.Initialize(db)
+    local layout, index = find(db, id)
+    if not layout then return nil, "That layout is no longer available." end
+    db.deletedLayout = {layout = layout, index = index}
+    table.remove(db.layouts, index)
+    -- If the active layout was removed, select a neighbor. Keep IDs stable.
+    if db.activeLayoutID == id then
+        local neighbor = db.layouts[math.min(index, #db.layouts)]
+        db.activeLayoutID = neighbor and neighbor.id or nil
+    end
+    Layouts.Initialize(db)
+    return layout
+end
+function Layouts.Undelete(db)
+    Layouts.Initialize(db)
+    local deleted = db.deletedLayout
+    if not deleted then return nil, "There is no deleted layout to recover." end
+    if find(db, deleted.layout.id) then return nil, "That layout has already been recovered." end
+    local name = deleted.layout.name
+    if not validName(db, name) then
+        name = Layouts.DefaultName(db)
+        deleted.layout.name = name
+    end
+    table.insert(db.layouts, math.min(deleted.index, #db.layouts + 1), deleted.layout)
+    db.activeLayoutID, db.deletedLayout = deleted.layout.id, nil
+    return deleted.layout
+end

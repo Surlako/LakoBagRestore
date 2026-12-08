@@ -41,13 +41,15 @@ function hooksecurefunc(object, method, handler)
     end
 end
 function Frame:GetPoint() return "CENTER", UIParent, "CENTER", 0, 0 end
-function Frame:SetText(text) self.text = text end
+function Frame:SetText(text) self.text = text; if self.fontString then self.fontString:SetText(text) end end
 function Frame:GetText() return self.text or "" end
 function Frame:SetNumber(number)
     self.text = tostring(number)
     if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self, false) end
 end
 function Frame:HasFocus() return self.focused or false end
+function Frame:SetFocus() self.focused = true end
+function Frame:HighlightText() end
 function Frame:ClearFocus()
     if self.focused then
         self.focused = false
@@ -61,8 +63,8 @@ function Frame:SetScript(event, handler) self.scripts[event] = handler end
 function Frame:RegisterEvent(event) self.events[event] = true end
 function Frame:UnregisterEvent(event) self.events[event] = nil end
 function Frame:GetParent() return self.parent end
-function Frame:Show() self.shown = true end
-function Frame:Hide() self.shown = false end
+function Frame:Show() local old=self.shown; self.shown=true; if not old and self.scripts.OnShow then self.scripts.OnShow(self) end end
+function Frame:Hide() local old=self.shown; self.shown=false; if old and self.scripts.OnHide then self.scripts.OnHide(self) end end
 function Frame:IsShown() return self.shown end
 function Frame:SetScrollChild(child) self.scrollChild = child end
 function CreateFrame(kind, name, parent, template)
@@ -166,6 +168,7 @@ local function step(seconds)
     end
 end
 local function command(text) SlashCmdList.LAKOBAGRESTORE(text) end
+local function active() return ns.Layouts.Active(LakoBagRestoreDB) end
 local function clear()
     slots, lockedUntil, operations, cursor, combat, refuse, onPickup = {}, {}, {}, nil, false, false, nil
     open = true
@@ -184,8 +187,8 @@ event("BANKFRAME_OPENED")
 check(not LakoBagRestoreFrame:IsShown(), "bank interaction leaves manually closed addon hidden")
 slots["0:1"], slots["0:2"], slots["0:3"] = {id = 1, n = 7}, {id = 1, n = 8}, {id = 6948, n = 1}
 command("save")
-check(#LakoBagRestoreDB.snapshot.entries == 3, "snapshot occupied slots")
-check(LakoBagRestoreDB.snapshot.entries[3].keep, "keep hearthstone by default")
+check(#active().snapshot.entries == 3, "snapshot occupied slots")
+check(active().snapshot.entries[3].keep, "keep hearthstone by default")
 command("bank")
 step(10)
 check(not slots["0:1"] and not slots["0:2"], "bank saved items")
@@ -239,7 +242,7 @@ clear()
 slots["0:1"] = {id = 1, n = 1}; command("save")
 slots["0:1"] = {id = 2, n = 1}; command("save")
 command("undo")
-check(LakoBagRestoreDB.snapshot.entries[1].itemID == 1, "previous layout recovery")
+check(active().snapshot.entries[1].itemID == 1, "previous layout recovery")
 
 clear()
 slots["0:1"], slots["0:2"] = {id = 1, n = 1}, {id = 2, n = 1}
@@ -267,16 +270,16 @@ local window = LakoBagRestoreFrame
 window.slotCount.focused = true
 window.slotCount:SetText("2")
 window.slotCount.scripts.OnTextChanged(window.slotCount, true)
-check(not LakoBagRestoreDB.snapshot, "editing limit does not overwrite existing save")
+check(not active().snapshot, "editing limit does not overwrite existing save")
 command("save")
-check(#LakoBagRestoreDB.snapshot.entries == 1 and LakoBagRestoreDB.snapshot.entries[1].slot == 1,
+check(#active().snapshot.entries == 1 and active().snapshot.entries[1].slot == 1,
     "top limit includes empty slot and excludes later items")
 window.fromBottom:SetChecked(true)
 window.fromBottom.scripts.OnClick(window.fromBottom)
 command("save")
-check(#LakoBagRestoreDB.snapshot.entries == 1 and LakoBagRestoreDB.snapshot.entries[1].slot == 8,
+check(#active().snapshot.entries == 1 and active().snapshot.entries[1].slot == 8,
     "bottom checkbox selects last slots")
-check(LakoBagRestoreDB.snapshot.selectedSlots == 2 and LakoBagRestoreDB.snapshot.fromBottom,
+check(active().snapshot.selectedSlots == 2 and active().snapshot.fromBottom,
     "snapshot records selected range")
 command("bank"); step(5)
 check(slots["0:1"] and slots["0:3"] and not slots["0:8"], "bank only selected saved items")
@@ -285,10 +288,82 @@ check(slots["0:8"] and slots["0:8"].id == 8, "restore selected bottom layout")
 window.slotCount:SetText("0")
 window.slotCount.scripts.OnTextChanged(window.slotCount, true)
 command("save")
-check(#LakoBagRestoreDB.snapshot.entries == 3, "zero input saves all slots")
+check(#active().snapshot.entries == 3, "zero input saves all slots")
 command("undo")
-check(LakoBagRestoreDB.snapshot.selectedSlots == 2 and LakoBagRestoreDB.snapshot.fromBottom,
+check(active().snapshot.selectedSlots == 2 and active().snapshot.fromBottom,
     "previous layout preserves selection metadata")
+
+-- Named layout controls operate on independent saves and never move items.
+clear()
+slots["0:1"], slots["0:8"] = {id = 111, n = 2}, {id = 222, n = 4}
+if not window:IsShown() then command("") end
+command("save")
+local firstLayout = active()
+window.rows[1].keep:SetChecked(true)
+window.rows[1].keep.scripts.OnClick(window.rows[1].keep)
+check(firstLayout.snapshot.entries[1].keep, "Keep belongs to first named layout")
+window.newLayout.scripts.OnClick(window.newLayout)
+local dialog = window.layoutDialog
+check(dialog:IsShown() and dialog.mode == "new", "New layout opens naming dialog")
+dialog.input:SetText("Farming")
+dialog.confirm.scripts.OnClick(dialog.confirm)
+local secondLayout = active()
+check(#LakoBagRestoreDB.layouts == 2 and secondLayout.name == "Farming" and not secondLayout.snapshot,
+    "create named layout without overwriting first save")
+window.slotCount:SetText("1")
+window.slotCount.scripts.OnTextChanged(window.slotCount, true)
+window.fromBottom:SetChecked(true)
+window.fromBottom.scripts.OnClick(window.fromBottom)
+command("save")
+check(#secondLayout.snapshot.entries == 1 and secondLayout.snapshot.entries[1].itemID == 222,
+    "second layout uses own range")
+check(not secondLayout.snapshot.entries[1].keep and firstLayout.snapshot.entries[1].keep,
+    "Keep selections are isolated")
+window.rename.scripts.OnClick(window.rename)
+dialog.input:SetText("  ")
+dialog.confirm.scripts.OnClick(dialog.confirm)
+check(dialog:IsShown() and secondLayout.name == "Farming", "invalid rename keeps dialog and existing name")
+dialog.input:SetText("Tank")
+dialog.confirm.scripts.OnClick(dialog.confirm)
+check(secondLayout.name == "Tank" and not dialog:IsShown(), "Rename updates selected layout")
+window.layoutRows[1].scripts.OnClick(window.layoutRows[1])
+check(active() == firstLayout and window.slotCount:GetText() == "0" and not window.fromBottom:GetChecked(),
+    "select first layout restores range controls")
+check(window.layoutRows[1].selection:IsShown() and not window.layoutRows[2].selection:IsShown(),
+    "selected layout highlighted")
+window.layoutRows[2].scripts.OnClick(window.layoutRows[2])
+check(active() == secondLayout and window.slotCount:GetText() == "1" and window.fromBottom:GetChecked(),
+    "select second layout restores own range controls")
+slots["0:8"].n = 7
+command("save")
+check(secondLayout.previous.entries[1].count == 4 and firstLayout.previous == nil,
+    "previous save is isolated per named layout")
+command("undo")
+check(secondLayout.snapshot.entries[1].count == 4 and #firstLayout.snapshot.entries == 2,
+    "previous layout does not affect other named layouts")
+window.delete.scripts.OnClick(window.delete)
+check(dialog.mode == "delete" and #LakoBagRestoreDB.layouts == 2, "Delete waits for confirmation")
+dialog.cancel.scripts.OnClick(dialog.cancel)
+check(#LakoBagRestoreDB.layouts == 2, "cancel deletion preserves layouts")
+window.delete.scripts.OnClick(window.delete)
+dialog.confirm.scripts.OnClick(dialog.confirm)
+check(#LakoBagRestoreDB.layouts == 1 and active() == firstLayout, "confirmed delete selects remaining layout")
+command("undelete")
+check(active() == secondLayout and secondLayout.snapshot.entries[1].count == 4,
+    "deleted named layout is recoverable")
+window.layoutRows[1].scripts.OnClick(window.layoutRows[1])
+command("bank")
+window.layoutRows[2].scripts.OnClick(window.layoutRows[2])
+check(active() == firstLayout, "cannot switch layouts during transfer")
+window.newLayout.scripts.OnClick(window.newLayout)
+check(not dialog:IsShown(), "cannot edit layouts during transfer")
+command("stop")
+window.rename.scripts.OnClick(window.rename)
+event("BANKFRAME_CLOSED")
+check(not window:IsShown() and not dialog:IsShown(), "closing bank closes naming dialog too")
+event("BANKFRAME_OPENED")
+check(not window:IsShown(), "multiple layouts preserve manual window opening")
+check(#operations == 0, "layout management never moves items")
 
 local sourceFrames, listeners, styled = {}, {}, {}
 local function nativeBank()

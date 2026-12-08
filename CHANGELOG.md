@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+
+- Added a scrollable saved-layout list on the right, with Rename and Delete
+  above it and New layout below it.
+- Each named layout stores its own inventory, Keep choices, range settings
+  and previous save. Save, bank and restore operate on the selected layout.
+- Migrates the original single layout and backup to Layout 1 automatically.
+- Deletion asks for confirmation; `/lb undelete` recovers the last deletion.
+- Prevents layout switching or editing during an active transfer.
+
 ## 1.0.8
 
 - Vertically centered the title and close button within the dark header bar.
