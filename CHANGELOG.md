@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1
+
+- Fixed banking being blocked by uncached, unrelated bank items. Uses the
+  location-based stack-size API and saved item metadata when appropriate.
+- Requests missing required item data and retries automatically, with a
+  timeout and normal Stop/bank-close/combat cancellation.
+- Made layout dialogs opaque, added a dimmed click-blocking overlay, and
+  tightened delete-confirmation spacing.
+
 ## 1.1.0
 
 - Added a scrollable saved-layout list on the right, with Rename and Delete

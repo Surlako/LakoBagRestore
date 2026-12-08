@@ -36,33 +36,54 @@ local function bankIDs()
     table.sort(result)
     return result
 end
-local function readItem(bag, slot)
+local requestedItems = {}
+local function requestItem(id)
+    if not id or not (C_Item and C_Item.RequestLoadItemDataByID) then return end
+    local now = GetTime()
+    if not requestedItems[id] or now - requestedItems[id] >= 1 then
+        requestedItems[id] = now
+        C_Item.RequestLoadItemDataByID(id)
+    end
+end
+local function readItem(bag, slot, hints)
     local info = containers.GetContainerItemInfo(bag, slot)
     if not info then return nil end
-    local link = info.hyperlink or containers.GetContainerItemLink(bag, slot)
+    local link = info.hyperlink or (containers.GetContainerItemLink and containers.GetContainerItemLink(bag, slot))
     local key = Core.ItemKey(link)
-    if not key then return nil, "Item details are still loading. Try again in a moment." end
-    local _, _, _, _, _, _, _, stack = getInfo(link)
-    if not stack then return nil, "Item details are still loading. Try again in a moment." end
     local loc = location(bag, slot)
+    local stack = C_Item and C_Item.GetItemMaxStackSize and C_Item.GetItemMaxStackSize(loc)
+    if not stack or stack < 1 then
+        local _, _, _, _, _, _, _, cachedStack = getInfo(link or info.itemID)
+        stack = cachedStack
+    end
+    local hint = key and hints and hints[key]
+    if (not stack or stack < 1) and hint then stack = hint.maxStack end
+    local unloaded = not key or not stack or stack < 1
+    if unloaded then requestItem(info.itemID) end
     local guid = C_Item and C_Item.GetItemGUID and C_Item.GetItemGUID(loc)
     return {
-        key = key, itemID = info.itemID, link = link, count = info.stackCount,
-        locked = info.isLocked, maxStack = stack, family = familyOf(link) or 0,
-        guid = guid, icon = info.iconFileID,
+        -- Unknown, unrelated items remain occupied slots; never pretend they're
+        -- empty or guess their enchant/suffix identity from the itemID.
+        key = key or ("unloaded:" .. bag .. ":" .. slot .. ":" .. tostring(info.itemID)),
+        itemID = info.itemID, link = link or ("[Item " .. tostring(info.itemID) .. "]"), count = info.stackCount,
+        locked = info.isLocked, maxStack = math.max(stack or info.stackCount, info.stackCount),
+        family = hint and hint.family or (link and familyOf(link)) or 0,
+        guid = guid, icon = info.iconFileID, unloaded = unloaded,
     }
 end
-local function readState(includeBank)
+local function readState(includeBank, hints, neededIDs)
     local state, configs = {}, {}
+    local cachePending = false
     local function scan(bag, bank)
         local size = containers.GetContainerNumSlots(bag)
         local _, family = containers.GetContainerNumFreeSlots(bag)
         family = family or 0
         if not bank then configs[bag] = {size = size, family = family} end
         for slot = 1, size do
-            local item, err = readItem(bag, slot)
+            local item, err = readItem(bag, slot, hints)
             if err then return err end
             if item then
+                if item.unloaded and neededIDs and neededIDs[item.itemID] then cachePending = true end
                 if item.locked then return "An item is busy. Wait a moment and try again." end
                 if not bank and includeBank then
                     item.bankAllowed = C_Bank.IsItemAllowedInBankType(characterBank, location(bag, slot))
@@ -86,6 +107,7 @@ local function readState(includeBank)
             if err then return nil, err end
         end
     end
+    if cachePending then return nil, "Loading item data...", true end
     return state, configs
 end
 
@@ -122,6 +144,7 @@ local function save()
         fromBottom = currentLayout().saveFromBottom and true or false}
     for _, slot in ipairs(selected) do
         if slot.item then
+            if slot.item.unloaded then setStatus("Loading selected item details. Try Save layout again in a moment."); return end
             local entry = Core.Copy(slot.item)
             entry.address, entry.bag, entry.slot = slot.address, slot.bag, slot.slot
             entry.keep = keep[entry.key] or entry.itemID == 6948 or false
@@ -154,13 +177,25 @@ local function validateBags(snapshot, configs)
     end
     return true
 end
-local function start(mode)
+local function start(mode, loadingSince)
     if not requireIdle() then return end
     local snapshot = currentLayout().snapshot
     if not snapshot then setStatus("Save a layout first."); return end
     if not usableBank() then setStatus("Open your personal bank at a banker first."); return end
-    local state, configs = readState(true)
-    if not state then setStatus(configs); return end
+    local hints, neededIDs = {}, {}
+    for _, entry in ipairs(snapshot.entries) do
+        hints[entry.key] = entry
+        if entry.itemID then neededIDs[entry.itemID] = true end
+    end
+    local state, configs, waiting = readState(true, hints, neededIDs)
+    if not state then
+        if waiting then
+            job = {loading = true, mode = mode, loadingSince = loadingSince or GetTime(), retryAt = GetTime() + 0.25}
+            setStatus("Loading item data... The transfer will start automatically.")
+            refresh()
+        else setStatus(configs) end
+        return
+    end
     if mode == "restore" and not validateBags(snapshot, configs) then
         setStatus("Your bag sizes or types changed. Re-equip the original bags, or save a new layout.")
         return
@@ -204,6 +239,17 @@ local function tick()
     if not job then return end
     if InCombatLockdown() then stop("Stopped because combat started. Run the transfer again after combat."); return end
     if not usableBank() then stop("Stopped because the bank closed."); return end
+    if job.loading then
+        if GetTime() - job.loadingSince > 12 then
+            stop("Some item details could not be loaded. Open your bags and try the transfer again.")
+        elseif GetTime() >= job.retryAt then
+            local mode, since = job.mode, job.loadingSince
+            job = nil
+            start(mode, since)
+            if not job then refresh() end
+        end
+        return
+    end
     local action = job.plan.actions[job.index]
     if not action then finish(); return end
     local now = GetTime()
@@ -272,20 +318,31 @@ openLayoutDialog = function(mode)
     if not dialog then
         dialog = CreateFrame("Frame", "LakoBagRestoreLayoutDialog", panel, "BackdropTemplate")
         panel.layoutDialog = dialog
-        dialog:SetSize(360, 180)
+        dialog:SetSize(380, 202)
         dialog:SetPoint("CENTER")
         dialog:SetFrameStrata("FULLSCREEN_DIALOG")
         dialog:SetFrameLevel(panel:GetFrameLevel() + 30)
         dialog:EnableMouse(true)
-        Style.Panel(dialog)
+        Style.Dialog(dialog)
+        local overlay = CreateFrame("Frame", nil, panel)
+        overlay:SetAllPoints(panel)
+        overlay:SetFrameStrata("FULLSCREEN_DIALOG")
+        overlay:SetFrameLevel(panel:GetFrameLevel() + 20)
+        overlay:EnableMouse(true)
+        local shade = overlay:CreateTexture(nil, "BACKGROUND")
+        shade:SetAllPoints()
+        shade:SetColorTexture(0, 0, 0, 0.55)
+        overlay:Hide()
+        dialog.overlay = overlay
         dialog.title = Style.Font(dialog, "GameFontNormalLarge")
-        dialog.title:SetPoint("TOPLEFT", 16, -16)
-        dialog.input = Style.Input(dialog, 328, 30)
-        dialog.input:SetPoint("TOPLEFT", 16, -49)
+        dialog.title:SetPoint("LEFT", dialog, "TOPLEFT", 16, -17)
+        dialog.input = Style.Input(dialog, 348, 30)
+        dialog.input:SetPoint("TOPLEFT", 16, -54)
         dialog.input:SetMaxLetters(32)
         dialog.message = Style.Font(dialog, nil, nil, true)
-        dialog.message:SetPoint("TOPLEFT", 16, -90)
-        dialog.message:SetSize(328, 40)
+        dialog.message:SetPoint("TOPLEFT", 16, -94)
+        dialog.message:SetSize(348, 48)
+        dialog.message:SetJustifyV("TOP")
         local function accept()
             if job then dialog.message:SetText("Stop the transfer first."); return end
             local layout, err
@@ -315,18 +372,28 @@ openLayoutDialog = function(mode)
         dialog.cancel:SetPoint("BOTTOMRIGHT", -16, 16)
         dialog.input:SetScript("OnEnterPressed", accept)
         dialog.input:SetScript("OnEscapePressed", function(self) self:ClearFocus(); dialog:Hide() end)
-        dialog:SetScript("OnHide", function(self) self.input:ClearFocus() end)
+        dialog:SetScript("OnShow", function(self) self.overlay:Show() end)
+        dialog:SetScript("OnHide", function(self) self.input:ClearFocus(); self.overlay:Hide() end)
         table.insert(UISpecialFrames, "LakoBagRestoreLayoutDialog")
+        dialog:Hide()
     end
     local layout = currentLayout()
     dialog.mode, dialog.layoutID = mode, layout.id
     dialog.title:SetText(mode == "new" and "New layout" or mode == "rename" and "Rename layout" or "Delete layout")
     dialog.confirm:SetText(mode == "new" and "Create" or mode == "rename" and "Rename" or "Delete")
     if mode == "delete" then
+        dialog:SetHeight(156)
+        dialog.message:ClearAllPoints()
+        dialog.message:SetPoint("TOPLEFT", 16, -54)
+        dialog.message:SetHeight(42)
         dialog.input:ClearFocus()
         dialog.input:Hide()
         dialog.message:SetText("Delete \"" .. layout.name .. "\"?\nYour other layouts will be kept.")
     else
+        dialog:SetHeight(202)
+        dialog.message:ClearAllPoints()
+        dialog.message:SetPoint("TOPLEFT", 16, -94)
+        dialog.message:SetHeight(48)
         dialog.input:Show()
         dialog.input:SetText(mode == "new" and ns.Layouts.DefaultName(LakoBagRestoreDB) or layout.name)
         dialog.message:SetText(mode == "new" and "Create a layout, then click Save layout to capture your bags."
@@ -611,7 +678,7 @@ local function debugReport()
         DEFAULT_CHAT_FRAME:AddMessage("|cffed655bLakoBagRestore:|r " .. message)
     end
     local version, build, _, interface = GetBuildInfo()
-    debugPrint("v1.1.0; client " .. version .. " (" .. build .. "); interface " .. interface)
+    debugPrint("v1.1.1; client " .. version .. " (" .. build .. "); interface " .. interface)
     debugPrint("Bank event=" .. tostring(bankOpen) .. "; usable=" .. tostring(usableBank()))
     local ids = bankIDs()
     debugPrint("Personal bank containers: " .. table.concat(ids, ", "))

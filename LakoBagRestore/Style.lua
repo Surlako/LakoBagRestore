@@ -33,6 +33,18 @@ function Style.Panel(frame, shell)
     frame:SetBackdropBorderColor(1, 1, 1, 0.14)
     remember(shell and "Shell" or "Panel", frame)
 end
+function Style.Dialog(frame)
+    -- Keep confirmation text opaque even if the user's EUI panel fill is translucent.
+    -- Fonts and controls still use EUI; this small modal owns its solid backing.
+    frame:SetBackdrop(backdrop)
+    frame:SetBackdropColor(0.06, 0.065, 0.075, 1)
+    frame:SetBackdropBorderColor(0.3, 0.32, 0.35, 1)
+    local header = frame:CreateTexture(nil, "BACKGROUND")
+    header:SetPoint("TOPLEFT", 1, -1)
+    header:SetPoint("TOPRIGHT", -1, -1)
+    header:SetHeight(33)
+    header:SetColorTexture(0.03, 0.033, 0.04, 1)
+end
 function Style.Font(parent, template, text, muted)
     local label = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
     label:SetTextColor(muted and 0.78 or 0.94, muted and 0.81 or 0.96, muted and 0.85 or 0.98)

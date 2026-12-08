@@ -1,4 +1,4 @@
-LakoBagRestore 1.1.0
+LakoBagRestore 1.1.1
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
@@ -117,6 +117,12 @@ Only an explicit /lb debug request prints diagnostic output to chat.
 - Transfers run sequentially and verify each move before continuing. Item locks
   are allowed to settle. Unexpected inventory changes or unconfirmed moves stop
   the transfer; the addon does not blindly retry a failed operation.
+- Uncached unrelated bank items do not block transfers. Saved stack metadata
+  can be reused, and required missing item data is requested automatically.
+  The transfer retries while data loads, for up to 12 seconds. Stop, bank
+  closure and combat also cancel a pending data load.
+- Layout dialogs use an opaque background and a dimmed overlay. Delete uses
+  a compact confirmation; inventory text cannot show through the popup.
 - Closing the bank, entering combat or clicking Stop cancels further moves.
   Already completed moves stay completed. Put down any held item before retrying.
   Closing just the addon window does not stop a running transfer.

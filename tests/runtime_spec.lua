@@ -13,7 +13,7 @@ for _, method in ipairs({"SetSize", "SetWidth", "SetHeight", "SetFrameStrata", "
     "SetTexture", "SetOwner", "SetHyperlink", "StartMoving", "StopMovingOrSizing", "ClearAllPoints",
     "SetBackdropBorderColor", "SetTextColor", "SetTexCoord", "SetColorTexture", "SetAllPoints",
     "SetCheckedTexture", "SetAtlas", "SetAutoFocus", "SetFontObject", "SetTextInsets",
-    "SetNumeric", "SetMaxLetters"}) do
+    "SetNumeric", "SetMaxLetters", "SetJustifyV"}) do
     Frame[method] = noop
 end
 function Frame:SetPoint(...) self.point = {...} end
@@ -364,6 +364,65 @@ check(not window:IsShown() and not dialog:IsShown(), "closing bank closes naming
 event("BANKFRAME_OPENED")
 check(not window:IsShown(), "multiple layouts preserve manual window opening")
 check(#operations == 0, "layout management never moves items")
+
+-- Cold-cache bank contents must not block a transfer of already-saved items.
+local originalGetInfo = C_Item.GetItemInfo
+local originalContainerInfo = C_Container.GetContainerItemInfo
+local requests = {}
+C_Item.RequestLoadItemDataByID = function(id) requests[id] = true end
+clear()
+slots["0:1"] = {id = 111, n = 3}
+command("save")
+slots["6:1"] = {id = 999, n = 4}
+C_Item.GetItemInfo = function(value)
+    local id = tonumber(tostring(value):match("item:(%d+)")) or tonumber(value)
+    if id == 999 or id == 111 then return nil end
+    return originalGetInfo(value)
+end
+command("bank"); step(5)
+check(not slots["0:1"] and slots["6:1"].id == 999 and slots["6:2"].id == 111,
+    "uncached unrelated bank items do not block deposit; saved metadata fills cold cache")
+command("restore"); step(5)
+check(slots["0:1"] and slots["0:1"].n == 3, "restore can reuse saved stack metadata")
+C_Item.GetItemInfo = originalGetInfo
+
+clear()
+slots["0:1"] = {id = 111, n = 2}
+command("save")
+local readyAt = clock + 1
+C_Container.GetContainerItemInfo = function(bag, slot)
+    local info = originalContainerInfo(bag, slot)
+    if info and info.itemID == 111 and clock < readyAt then info.hyperlink = nil end
+    return info
+end
+command("bank"); step(0.1)
+check(#operations == 0 and not window.bank.enabled, "wait for required item identity with controls locked")
+step(5)
+check(not slots["0:1"] and requests[111], "required data is requested and transfer retries automatically")
+C_Container.GetContainerItemInfo = originalContainerInfo
+
+clear()
+slots["0:1"] = {id = 111, n = 2}
+command("save")
+C_Container.GetContainerItemInfo = function(bag, slot)
+    local info = originalContainerInfo(bag, slot)
+    if info then info.hyperlink = nil end
+    return info
+end
+command("bank"); step(14)
+check(#operations == 0 and window.save.enabled, "unavailable cache times out without moving unidentified items")
+command("bank")
+event("BANKFRAME_CLOSED"); step(2)
+check(#operations == 0 and not window:IsShown(), "closing bank cancels pending metadata retry")
+C_Container.GetContainerItemInfo = originalContainerInfo
+
+-- Modal backing stays opaque and blocks clicks on the inventory underneath.
+open = true; event("BANKFRAME_OPENED")
+if not window:IsShown() then command("") end
+window.delete.scripts.OnClick(window.delete)
+check(dialog.overlay:IsShown(), "confirmation dims and blocks the underlying window")
+dialog.cancel.scripts.OnClick(dialog.cancel)
+check(not dialog.overlay:IsShown(), "cancel removes modal overlay")
 
 local sourceFrames, listeners, styled = {}, {}, {}
 local function nativeBank()
