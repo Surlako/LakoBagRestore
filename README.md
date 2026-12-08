@@ -24,7 +24,8 @@ buttons**, or type `/lb`. The bank shortcut inherits Baganator's current skin
 and stays aligned when its bank view or skin changes.
 Opening the bank does not automatically open the addon window.
 
-1. Arrange your bags, type `/lb`, and click **Save layout**.
+1. Arrange your bags and open `/lb`. Set **Slots to save** (0 = all slots),
+   optionally check **Count from bottom**, then click **Save layout**.
 2. Tick **Keep** beside supplies you need while farming. The Hearthstone is kept
    by default. Keep applies to all identical stacks.
 3. At a banker, click **Put in Bank**.
@@ -40,6 +41,11 @@ alongside this addon because it uses the game's container APIs.
 
 One layout and its previous save are stored per character. **Previous layout**
 recovers an overwritten save. `/lb debug` prints useful troubleshooting details.
+
+The slot count spans the combined carried bags and includes empty slots.
+Changing the count or direction takes effect the next time you save; existing
+layouts are preserved until then. Range selection follows physical slot order
+(use Single view with sorting off), independently of visual category grouping.
 
 The window uses a compact sidebar and a list with Keep, item, quantity and
 bag/slot columns. When EllesmereUI's skinning API is available, the window and

@@ -76,6 +76,18 @@ function Style.Checkbox(parent)
     remember("Checkbox", b)
     return b
 end
+function Style.Input(parent, width, height)
+    local box = CreateFrame("EditBox", nil, parent, "BackdropTemplate")
+    box:SetSize(width, height)
+    box:SetAutoFocus(false)
+    box:SetFontObject("GameFontHighlightSmall")
+    box:SetTextInsets(8, 8, 0, 0)
+    box:SetBackdrop(backdrop)
+    box:SetBackdropColor(0.035, 0.04, 0.05, 1)
+    box:SetBackdropBorderColor(1, 1, 1, 0.22)
+    remember("EditBox", box)
+    return box
+end
 function Style.Icon(icon)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     remember("SquareIcon", icon)

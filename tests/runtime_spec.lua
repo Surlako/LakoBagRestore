@@ -12,7 +12,8 @@ for _, method in ipairs({"SetSize", "SetWidth", "SetHeight", "SetFrameStrata", "
     "SetMovable", "EnableMouse", "RegisterForDrag", "SetBackdrop", "SetBackdropColor", "SetJustifyH",
     "SetTexture", "SetOwner", "SetHyperlink", "StartMoving", "StopMovingOrSizing", "ClearAllPoints",
     "SetBackdropBorderColor", "SetTextColor", "SetTexCoord", "SetColorTexture", "SetAllPoints",
-    "SetCheckedTexture", "SetAtlas"}) do
+    "SetCheckedTexture", "SetAtlas", "SetAutoFocus", "SetFontObject", "SetTextInsets",
+    "SetNumeric", "SetMaxLetters"}) do
     Frame[method] = noop
 end
 function Frame:SetPoint(...) self.point = {...} end
@@ -41,6 +42,18 @@ function hooksecurefunc(object, method, handler)
 end
 function Frame:GetPoint() return "CENTER", UIParent, "CENTER", 0, 0 end
 function Frame:SetText(text) self.text = text end
+function Frame:GetText() return self.text or "" end
+function Frame:SetNumber(number)
+    self.text = tostring(number)
+    if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self, false) end
+end
+function Frame:HasFocus() return self.focused or false end
+function Frame:ClearFocus()
+    if self.focused then
+        self.focused = false
+        if self.scripts.OnEditFocusLost then self.scripts.OnEditFocusLost(self) end
+    end
+end
 function Frame:SetEnabled(value) self.enabled = value end
 function Frame:SetChecked(value) self.checked = value end
 function Frame:GetChecked() return self.checked end
@@ -247,6 +260,36 @@ command("debug")
 check(#chat > 0 and LakoBagRestoreFrame ~= nil, "window and debug report loaded")
 
 -- Late-created banks, switching bag skins/layouts, and native button changes.
+clear()
+slots["0:1"], slots["0:3"], slots["0:8"] = {id = 1, n = 1}, {id = 3, n = 1}, {id = 8, n = 1}
+command("")
+local window = LakoBagRestoreFrame
+window.slotCount.focused = true
+window.slotCount:SetText("2")
+window.slotCount.scripts.OnTextChanged(window.slotCount, true)
+check(not LakoBagRestoreDB.snapshot, "editing limit does not overwrite existing save")
+command("save")
+check(#LakoBagRestoreDB.snapshot.entries == 1 and LakoBagRestoreDB.snapshot.entries[1].slot == 1,
+    "top limit includes empty slot and excludes later items")
+window.fromBottom:SetChecked(true)
+window.fromBottom.scripts.OnClick(window.fromBottom)
+command("save")
+check(#LakoBagRestoreDB.snapshot.entries == 1 and LakoBagRestoreDB.snapshot.entries[1].slot == 8,
+    "bottom checkbox selects last slots")
+check(LakoBagRestoreDB.snapshot.selectedSlots == 2 and LakoBagRestoreDB.snapshot.fromBottom,
+    "snapshot records selected range")
+command("bank"); step(5)
+check(slots["0:1"] and slots["0:3"] and not slots["0:8"], "bank only selected saved items")
+command("restore"); step(5)
+check(slots["0:8"] and slots["0:8"].id == 8, "restore selected bottom layout")
+window.slotCount:SetText("0")
+window.slotCount.scripts.OnTextChanged(window.slotCount, true)
+command("save")
+check(#LakoBagRestoreDB.snapshot.entries == 3, "zero input saves all slots")
+command("undo")
+check(LakoBagRestoreDB.snapshot.selectedSlots == 2 and LakoBagRestoreDB.snapshot.fromBottom,
+    "previous layout preserves selection metadata")
+
 local sourceFrames, listeners, styled = {}, {}, {}
 local function nativeBank()
     local bank = CreateFrame("Frame", nil, UIParent)

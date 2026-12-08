@@ -12,6 +12,21 @@ Core.Copy = copy
 
 function Core.Address(bag, slot) return bag .. ":" .. slot end
 
+-- Count physical slots (including empty ones) across the carried bags.
+-- Keep the returned slots in their original order even when selecting the tail.
+function Core.SelectSaveSlots(state, count, fromBottom)
+    local carried = {}
+    for _, slot in ipairs(state) do
+        if not slot.bank then carried[#carried + 1] = slot end
+    end
+    count = math.max(0, math.floor(tonumber(count) or 0))
+    if count == 0 or count >= #carried then return carried end
+    local selected = {}
+    local first = fromBottom and (#carried - count + 1) or 1
+    for index = first, first + count - 1 do selected[#selected + 1] = carried[index] end
+    return selected
+end
+
 -- Item names and character level in hyperlinks are presentation data. Preserve
 -- enchantments, suffixes, gems and bonus IDs; never match equipment by itemID alone.
 function Core.ItemKey(link)
@@ -86,7 +101,20 @@ function Core.Deposit(snapshot, state)
             labels[entry.key] = entry.link
         end
     end
-    for _, source in ipairs(p.state) do
+    -- Prefer saved positions before identical items elsewhere in the bags.
+    -- This matters when only the top or bottom part of the bags was saved.
+    local sources, byAddress, queued = {}, {}, {}
+    for _, slot in ipairs(p.state) do byAddress[slot.address] = slot end
+    for _, entry in ipairs(snapshot.entries) do
+        local slot = byAddress[entry.address]
+        if slot and not slot.bank and slot.item and slot.item.key == entry.key and not queued[slot] then
+            sources[#sources + 1], queued[slot] = slot, true
+        end
+    end
+    for _, slot in ipairs(p.state) do
+        if not slot.bank and not queued[slot] then sources[#sources + 1] = slot end
+    end
+    for _, source in ipairs(sources) do
         local item = source.item
         local needed = item and remaining[item.key] or 0
         if not source.bank and needed > 0 then

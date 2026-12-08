@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.6
+
+- Replaced the sidebar instructions with a **Slots to save** field and
+  **Count from bottom** checkbox, spaced between the upper actions and
+  Previous layout button.
+- Selects the first or last N physical carried slots, counting empty slots
+  across bags. Zero keeps saving all slots. Changes apply on Save layout.
+- Banking prefers the saved positions before identical items elsewhere.
+- Preserves existing layouts and remembers range settings per character.
+
 ## 1.0.5
 
 - Removed routine chat messages for saving layouts, banking, restoring,

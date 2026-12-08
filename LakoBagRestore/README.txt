@@ -1,4 +1,4 @@
-LakoBagRestore 1.0.5
+LakoBagRestore 1.0.6
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
@@ -11,7 +11,8 @@ YOUR FARMING WORKFLOW
 Open the addon with /lb or the restore-arrow button beside Baganator's
 top-left bank buttons. Clicking that bank button toggles the addon window.
 
-1. Arrange your carried items exactly as you want them.
+1. Arrange your carried items exactly as you want them. Set Slots to save in
+   the left sidebar, and optionally tick Count from bottom.
 2. Type /lb and click Save layout.
 3. Tick Keep beside anything you need while farming: hearthstone, food,
    potions, tools, etc. The normal Hearthstone is kept by default.
@@ -30,6 +31,23 @@ Save layout is a deliberate action: it never automatically replaces your
 saved layout after farming or sorting. A single layout and one previous
 layout are stored separately for each character. Previous layout swaps the
 current save and its backup; it does not move items.
+
+SAVING PART OF YOUR BAGS
+Slots to save limits the physical carried slots considered by Save layout.
+The default 0 means all slots. A positive number selects that many slots from
+the top, or the bottom when Count from bottom is checked. Empty slots count
+toward this limit. The count runs across your combined carried bags; it is
+not a separate limit for each equipped bag. Bank slots are never included.
+
+Changing these controls applies to the next Save layout action. Existing
+saved layouts stay intact until you save again. The saved summary shows the
+range used for that layout. Only items in the selected slots are recorded;
+if the selected slots are all empty, the previous saved layout is retained.
+The original occupied positions and stack sizes are restored as before.
+
+Use Baganator Single view with sorting off for physical bag-slot order.
+Category grouping and visual empty-space placement do not change the physical
+slot order used to select the range.
 
 BAGANATOR / ELLESMEREUI / OTHER BAG ADDONS
 The addon uses the live container APIs and the bank interaction events.

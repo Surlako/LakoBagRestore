@@ -115,8 +115,10 @@ local function save()
     if old then
         for _, entry in ipairs(old.entries) do if entry.keep then keep[entry.key] = true end end
     end
-    local snapshot = {version = 1, configs = configs, entries = {}, saved = date("%Y-%m-%d %H:%M")}
-    for _, slot in ipairs(state) do
+    local selected = Core.SelectSaveSlots(state, LakoBagRestoreDB.saveSlotCount, LakoBagRestoreDB.saveFromBottom)
+    local snapshot = {version = 1, configs = configs, entries = {}, saved = date("%Y-%m-%d %H:%M"),
+        selectedSlots = #selected, fromBottom = LakoBagRestoreDB.saveFromBottom and true or false}
+    for _, slot in ipairs(selected) do
         if slot.item then
             local entry = Core.Copy(slot.item)
             entry.address, entry.bag, entry.slot = slot.address, slot.bag, slot.slot
@@ -124,7 +126,7 @@ local function save()
             snapshot.entries[#snapshot.entries + 1] = entry
         end
     end
-    if #snapshot.entries == 0 then setStatus("Your bags are empty. No layout saved."); return end
+    if #snapshot.entries == 0 then setStatus("No items in the selected slots. Existing layout kept."); return end
     LakoBagRestoreDB.previous = old
     LakoBagRestoreDB.snapshot = snapshot
     setStatus("Saved " .. #snapshot.entries .. " stacks. Tick Keep for items needed while farming.")
@@ -295,9 +297,33 @@ local function createPanel()
     f.bank = action("Put in Bank", -124, function() start("bank") end)
     f.restore = action("Restore Inventory", -164, function() start("restore") end)
     f.stop = action("Stop transfer", -204, function() stop("Stopped. Run the transfer again to continue.") end)
-    local help = Style.Font(sidebar, nil, "1. Arrange and save.\n\n2. Keep your supplies.\n\n3. Bank and go farm.\n\n4. Return and restore.", true)
-    help:SetPoint("TOPLEFT", 12, -213)
-    help:SetWidth(124)
+    local countLabel = Style.Font(sidebar, nil, "Slots to save")
+    countLabel:SetPoint("TOPLEFT", 12, -213)
+    f.slotCount = Style.Input(sidebar, 126, 30)
+    f.slotCount:SetPoint("TOPLEFT", 12, -236)
+    f.slotCount:SetNumeric(true)
+    f.slotCount:SetMaxLetters(4)
+    f.slotCount:SetNumber(LakoBagRestoreDB.saveSlotCount or 0)
+    f.slotCount:SetScript("OnTextChanged", function(self, userInput)
+        if not userInput or job then return end
+        local count = tonumber(self:GetText())
+        if count and count >= 0 then LakoBagRestoreDB.saveSlotCount = math.floor(count) end
+    end)
+    f.slotCount:SetScript("OnEditFocusLost", function(self)
+        self:SetNumber(LakoBagRestoreDB.saveSlotCount or 0)
+    end)
+    f.slotCount:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    f.slotCount:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    local countHint = Style.Font(sidebar, nil, "0 = all slots", true)
+    countHint:SetPoint("TOPLEFT", 12, -274)
+    f.fromBottom = Style.Checkbox(sidebar)
+    f.fromBottom:SetPoint("TOPLEFT", 12, -303)
+    f.fromBottom:SetScript("OnClick", function(self)
+        if not job then LakoBagRestoreDB.saveFromBottom = self:GetChecked() and true or false end
+    end)
+    local bottomLabel = Style.Font(sidebar, nil, "Count from bottom")
+    bottomLabel:SetPoint("LEFT", f.fromBottom, "RIGHT", 7, 0)
+    bottomLabel:SetWidth(100)
     f.undo = Style.Button(f, "Previous layout", 126, 28, undo)
     f.undo:SetPoint("BOTTOMLEFT", 24, 28)
 
@@ -353,8 +379,15 @@ refresh = function()
     panel.restore:SetEnabled(not job and snapshot ~= nil and usableBank())
     panel.stop:SetEnabled(job ~= nil)
     panel.undo:SetEnabled(not job and LakoBagRestoreDB.previous ~= nil)
+    panel.slotCount:EnableMouse(not job)
+    if job then panel.slotCount:ClearFocus() end
+    if not panel.slotCount:HasFocus() then panel.slotCount:SetNumber(LakoBagRestoreDB.saveSlotCount or 0) end
+    panel.fromBottom:SetEnabled(not job)
+    panel.fromBottom:SetChecked(LakoBagRestoreDB.saveFromBottom or false)
     panel.summary:SetText(snapshot and ("Saved " .. snapshot.saved .. "  |  " .. #snapshot.entries
-        .. " stacks\nChecked Keep items stay in your bags while farming.") or "No layout saved yet.")
+        .. " stacks\n" .. (snapshot.selectedSlots and (snapshot.selectedSlots .. " slots from "
+            .. (snapshot.fromBottom and "bottom" or "top") .. ". ") or "")
+        .. "Checked Keep items stay in bags.") or "No layout saved yet.")
     for _, row in ipairs(panel.rows) do row:Hide() end
     if not snapshot then panel.content:SetHeight(1); return end
     panel.content:SetHeight(math.max(1, #snapshot.entries * 34))
@@ -429,7 +462,7 @@ local function debugReport()
         DEFAULT_CHAT_FRAME:AddMessage("|cffed655bLakoBagRestore:|r " .. message)
     end
     local version, build, _, interface = GetBuildInfo()
-    debugPrint("v1.0.5; client " .. version .. " (" .. build .. "); interface " .. interface)
+    debugPrint("v1.0.6; client " .. version .. " (" .. build .. "); interface " .. interface)
     debugPrint("Bank event=" .. tostring(bankOpen) .. "; usable=" .. tostring(usableBank()))
     local ids = bankIDs()
     debugPrint("Personal bank containers: " .. table.concat(ids, ", "))

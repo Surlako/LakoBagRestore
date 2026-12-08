@@ -78,6 +78,27 @@ check(Core.ItemKey("item:123:4") ~= Core.ItemKey("item:123:5"), "preserve enchan
 check(Core.ItemKey("item:123::::::6") ~= Core.ItemKey("item:123::::::7"), "preserve suffixes")
 check(Core.ItemKey("not an item") == nil, "reject unreadable items")
 
+do -- Slot limits count empty physical slots and span bag boundaries.
+    local s = state(6, 2)
+    s[1].item, s[3].item, s[6].item = item(1), item(3), item(6)
+    s[4].bag, s[4].address = 1, "1:1"
+    s[5].bag, s[5].address = 1, "1:2"
+    s[6].bag, s[6].address = 1, "1:3"
+    local top = Core.SelectSaveSlots(s, 2, false)
+    check(#top == 2 and top[1] == s[1] and top[2] == s[2], "empty slots count toward top limit")
+    local bottom = Core.SelectSaveSlots(s, 4, true)
+    check(#bottom == 4 and bottom[1] == s[3] and bottom[4] == s[6], "bottom selection spans bags")
+    check(#Core.SelectSaveSlots(s, 0, true) == 6, "zero saves all carried slots")
+    check(#Core.SelectSaveSlots(s, 100, false) == 6, "oversized limit clamps to capacity")
+    check(#Core.SelectSaveSlots(s, nil, false) == 6, "existing settings default to all")
+    local duplicate = state(3, 2)
+    duplicate[1].item, duplicate[3].item = item(1, 5), item(1, 5)
+    local saved = snapshot({duplicate[3]})
+    local p = Core.Deposit(saved, duplicate)
+    local after = validateActions(duplicate, p)
+    check(after[1].item.count == 5 and not after[3].item, "bank saved bottom stack before identical top stack")
+end
+
 do -- Bank only saved quantities, leave new loot and keep supplies alone.
     local s = state(6, 8)
     s[1].item, s[2].item, s[3].item = item(1, 5), item(2, 1), item(3, 10)
