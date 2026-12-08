@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7
+
+- Removed the PERSONAL BANK label from the window title bar.
+
 ## 1.0.6
 
 - Replaced the sidebar instructions with a **Slots to save** field and
