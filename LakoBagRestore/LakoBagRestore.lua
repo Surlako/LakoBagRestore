@@ -7,10 +7,8 @@ local events = CreateFrame("Frame")
 local bankOpen, job, panel, initialized = false, nil, nil, false
 local elapsed = 0
 local status = "Arrange your bags, then click Save layout."
+local statusDetails = {}
 
-local function say(message)
-    DEFAULT_CHAT_FRAME:AddMessage("|cffed655bLakoBagRestore:|r " .. message)
-end
 local function address(bag, slot) return Core.Address(bag, slot) end
 local function location(bag, slot) return ItemLocation:CreateFromBagAndSlot(bag, slot) end
 local function getInfo(link)
@@ -92,26 +90,26 @@ local function readState(includeBank)
 end
 
 local refresh
-local function setStatus(message)
+local function setStatus(message, details)
     status = message
+    statusDetails = details or {}
     if panel then panel.status:SetText(message) end
 end
 local function stop(message)
     job = nil
     setStatus(message or "Stopped. You can run Restore again to continue.")
-    if message then say(message) end
     if refresh then refresh() end
 end
 local function requireIdle()
-    if job then say("A transfer is running. Click Stop first."); return false end
-    if InCombatLockdown() then say("Wait until combat ends."); return false end
-    if GetCursorInfo() then say("Put down the item on your cursor first."); return false end
+    if job then setStatus("A transfer is running. Click Stop first."); return false end
+    if InCombatLockdown() then setStatus("Wait until combat ends."); return false end
+    if GetCursorInfo() then setStatus("Put down the item on your cursor first."); return false end
     return true
 end
 local function save()
     if not requireIdle() then return end
     local state, configs = readState(false)
-    if not state then say(configs); return end
+    if not state then setStatus(configs); return end
     local old = LakoBagRestoreDB.snapshot
     local keep = {}
     if old then
@@ -126,16 +124,15 @@ local function save()
             snapshot.entries[#snapshot.entries + 1] = entry
         end
     end
-    if #snapshot.entries == 0 then say("Your bags are empty. No layout saved."); return end
+    if #snapshot.entries == 0 then setStatus("Your bags are empty. No layout saved."); return end
     LakoBagRestoreDB.previous = old
     LakoBagRestoreDB.snapshot = snapshot
     setStatus("Saved " .. #snapshot.entries .. " stacks. Tick Keep for items needed while farming.")
-    say("Layout saved. Keep means leave that item type in your bags when banking.")
     refresh()
 end
 local function undo()
     if not requireIdle() then return end
-    if not LakoBagRestoreDB.previous then say("There is no previous layout."); return end
+    if not LakoBagRestoreDB.previous then setStatus("There is no previous layout."); return end
     LakoBagRestoreDB.snapshot, LakoBagRestoreDB.previous = LakoBagRestoreDB.previous, LakoBagRestoreDB.snapshot
     setStatus("Previous saved layout selected.")
     refresh()
@@ -156,18 +153,18 @@ end
 local function start(mode)
     if not requireIdle() then return end
     local snapshot = LakoBagRestoreDB.snapshot
-    if not snapshot then say("Save a layout first."); return end
-    if not usableBank() then say("Open your personal bank at a banker first."); return end
+    if not snapshot then setStatus("Save a layout first."); return end
+    if not usableBank() then setStatus("Open your personal bank at a banker first."); return end
     local state, configs = readState(true)
-    if not state then say(configs); return end
+    if not state then setStatus(configs); return end
     if mode == "restore" and not validateBags(snapshot, configs) then
-        say("Your bag sizes or types changed. Re-equip the original bags, or save a new layout.")
+        setStatus("Your bag sizes or types changed. Re-equip the original bags, or save a new layout.")
         return
     end
     local plan = mode == "bank" and Core.Deposit(snapshot, state) or Core.Restore(snapshot, state)
     if #plan.actions == 0 then
-        setStatus(#plan.issues == 0 and "Everything is already in place." or "No moves possible. See chat for details.")
-        for _, issue in ipairs(plan.issues) do say(issue) end
+        setStatus(#plan.issues == 0 and "Everything is already in place."
+            or "No moves possible. Hover here for details.", plan.issues)
         return
     end
     local slots = {}
@@ -183,18 +180,13 @@ local function finish()
     local issues = completed.plan.issues
     local message
     if #issues > 0 then
-        message = "Finished available moves; " .. #issues .. " issue(s). See chat."
+        message = "Finished available moves; " .. #issues .. " issue(s). Hover here for details."
     elseif completed.mode == "bank" then
         message = "Saved items banked. Your layout is ready to restore after farming."
     else
         message = "Saved items and stack sizes restored to their original bag slots."
     end
-    setStatus(message)
-    say(message)
-    for index, issue in ipairs(issues) do
-        if index <= 12 then say(issue) end
-    end
-    if #issues > 12 then say("More items need attention. Free bag space and run Restore again.") end
+    setStatus(message, issues)
     refresh()
 end
 
@@ -337,6 +329,17 @@ local function createPanel()
     f.status:SetPoint("BOTTOMLEFT", 188, 23)
     f.status:SetWidth(452)
     f.status:SetHeight(43)
+    local feedback = CreateFrame("Frame", nil, f)
+    feedback:SetAllPoints(f.status)
+    feedback:EnableMouse(true)
+    feedback:SetScript("OnEnter", function(self)
+        if #statusDetails == 0 then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Transfer details")
+        for _, detail in ipairs(statusDetails) do GameTooltip:AddLine(detail, 1, 0.85, 0.7, true) end
+        GameTooltip:Show()
+    end)
+    feedback:SetScript("OnLeave", function() GameTooltip:Hide() end)
     table.insert(UISpecialFrames, "LakoBagRestoreFrame")
     local pos = LakoBagRestoreDB.position
     if pos then f:ClearAllPoints(); f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) end
@@ -421,13 +424,17 @@ local function initializeUI()
     ns.BankButton.Initialize(togglePanel)
 end
 local function debugReport()
+    -- Diagnostic output is opt-in only; normal addon actions never print.
+    local function debugPrint(message)
+        DEFAULT_CHAT_FRAME:AddMessage("|cffed655bLakoBagRestore:|r " .. message)
+    end
     local version, build, _, interface = GetBuildInfo()
-    say("v1.0.4; client " .. version .. " (" .. build .. "); interface " .. interface)
-    say("Bank event=" .. tostring(bankOpen) .. "; usable=" .. tostring(usableBank()))
+    debugPrint("v1.0.5; client " .. version .. " (" .. build .. "); interface " .. interface)
+    debugPrint("Bank event=" .. tostring(bankOpen) .. "; usable=" .. tostring(usableBank()))
     local ids = bankIDs()
-    say("Personal bank containers: " .. table.concat(ids, ", "))
-    for _, bag in ipairs(ids) do say("Container " .. bag .. ": " .. containers.GetContainerNumSlots(bag) .. " slots") end
-    say("Saved layout=" .. tostring(LakoBagRestoreDB.snapshot ~= nil) .. "; transfer=" .. tostring(job ~= nil))
+    debugPrint("Personal bank containers: " .. table.concat(ids, ", "))
+    for _, bag in ipairs(ids) do debugPrint("Container " .. bag .. ": " .. containers.GetContainerNumSlots(bag) .. " slots") end
+    debugPrint("Saved layout=" .. tostring(LakoBagRestoreDB.snapshot ~= nil) .. "; transfer=" .. tostring(job ~= nil))
 end
 
 SLASH_LAKOBAGRESTORE1, SLASH_LAKOBAGRESTORE2 = "/lb", "/lakobagrestore"
@@ -442,7 +449,7 @@ SlashCmdList.LAKOBAGRESTORE = function(text)
     elseif cmd == "debug" then debugReport()
     elseif cmd == "" then
         togglePanel()
-    else say("/lb: window | save | bank | restore | stop | undo | debug") end
+    else setStatus("/lb: window | save | bank | restore | stop | undo | debug") end
 end
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("BANKFRAME_OPENED")

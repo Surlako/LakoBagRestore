@@ -1,4 +1,4 @@
-LakoBagRestore 1.0.4
+LakoBagRestore 1.0.5
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
@@ -52,12 +52,16 @@ Sort or move items while a transfer runs. Automatic sorting can change the
 layout again; disable it for this workflow.
 
 BEHAVIOR AND LIMITS
+Routine actions never print to chat. Progress and feedback appear in the
+window footer. Hover the footer for missing-item or transfer details.
+Only an explicit /lb debug request prints diagnostic output to chat.
+
 - Works only at an open personal bank; account and guild banks are excluded.
 - Saves carried backpack/bag slots, plus an equipped reagent bag if present.
   Equipment slots, bag equipment slots and the keyring are excluded.
-- Missing items are reported in chat; other possible moves still run. Nothing
+- Missing items are reported in the window; other possible moves still run. Nothing
   is purchased, replaced with a different enchant, equipped, mailed or destroyed.
-- Cannot-bank items stay in your bags and are reported.
+- Cannot-bank items stay in your bags and are reported in the window.
 - Restore preserves new farming loot. It moves blocking loot into compatible
   empty carried slots. It never automatically banks that farming loot.
 - Originally empty slots can hold new loot after restoring. The saved occupied

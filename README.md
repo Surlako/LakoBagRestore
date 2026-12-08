@@ -31,7 +31,7 @@ Opening the bank does not automatically open the addon window.
 4. After farming, free enough bag space, return to a banker, and click **Restore Inventory**.
 
 Works on physical carried slots and the personal bank. Missing or unbankable
-items are reported. New farming loot stays carried and may be moved aside into
+items are reported in the window footer (hover for details). New farming loot stays carried and may be moved aside into
 empty bag slots. Combat, closing the bank, or Stop cancels further transfers.
 
 **Baganator:** use **Single view** with sorting off and keep the same display

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5
+
+- Removed routine chat messages for saving layouts, banking, restoring,
+  interrupted transfers and errors. Feedback stays in the window footer.
+- Hover the footer for transfer details. Chat diagnostics only appear when
+  explicitly requested with `/lb debug`.
+
 ## 1.0.4
 
 - Opening the bank no longer automatically opens the addon window. Use the

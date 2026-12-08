@@ -242,6 +242,7 @@ lockedUntil["6:1"] = clock + 100
 step(8)
 check(slots["0:2"].id == 2, "unconfirmed action prevents further moves")
 
+check(#chat == 0, "routine actions and failures do not print to chat")
 command("debug")
 check(#chat > 0 and LakoBagRestoreFrame ~= nil, "window and debug report loaded")
 
