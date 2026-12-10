@@ -1,4 +1,4 @@
-LakoBagRestore 1.1.4
+LakoBagRestore 1.1.5
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
@@ -9,7 +9,9 @@ on the character selection screen.
 
 YOUR FARMING WORKFLOW
 Open the addon with /lb or the restore-arrow button beside Baganator's
-top-left bank buttons. Clicking that bank button toggles the addon window.
+top-left bag or bank buttons. Clicking either button toggles the addon window.
+You can save and manage layouts anywhere. Depositing and restoring items
+require an open bank.
 
 1. Arrange your carried items exactly as you want them. Set Slots to save in
    the left sidebar, and optionally tick Count from bottom.
@@ -98,9 +100,9 @@ The addon uses the live container APIs and the bank interaction events.
 It does not replace your bag window or require Baganator or Syndicator.
 It still recognizes an open banker if another addon hides Blizzard's bank frame.
 
-The bank opener uses Baganator's native icon-button template and skin. It
-follows the top-left buttons in single and category bank views, including
-when the skin changes. It does not add a button to your backpack.
+The bag and bank openers use Baganator's native icon-button template and skin.
+They follow the top-left buttons in single and category views, including
+when the skin changes.
 
 The addon window uses flat panels, a compact action sidebar, and separate
 Keep/item/quantity/slot columns. With EllesmereUI's skinning API, its fonts,

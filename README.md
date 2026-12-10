@@ -19,9 +19,10 @@ For a manual install, download the `LakoBagRestore-vX.Y.Z-forever.zip` asset fro
 
 ## Use
 
-Open the window with the **restore-arrow icon beside Baganator's top-left bank
-buttons**, or type `/lb`. The bank shortcut inherits Baganator's current skin
-and stays aligned when its bank view or skin changes.
+Open the window with the **restore-arrow icon beside Baganator's top-left bag
+or bank buttons**, or type `/lb`. Both shortcuts inherit Baganator's current skin
+and stay aligned when its view or skin changes. You can save and manage layouts
+away from a banker; depositing and restoring items require an open bank.
 Opening the bank does not automatically open the addon window.
 
 1. Arrange your bags and open `/lb`. Set **Slots to save** (0 = all slots),

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.5
+
+- Added the same restore-arrow opener beside Baganator's top-left bag buttons,
+  following single/category views and skin changes.
+- Opens saved layouts away from a banker. Banking and restoring still require
+  an open bank.
+
 ## 1.1.4
 
 - Selecting a layout syncs Baganator's ignored-slot direction and this

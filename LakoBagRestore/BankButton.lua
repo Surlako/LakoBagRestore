@@ -47,10 +47,12 @@ function BankButton.Initialize(toggle)
     listening = true
     local function attach(details)
         if details.regionType ~= "ButtonFrame" then return end
-        local isBank = false
-        for _, tag in ipairs(details.tags or {}) do if tag == "bank" then isBank = true end end
+        local isBagOrBank = false
+        for _, tag in ipairs(details.tags or {}) do
+            if tag == "bank" or tag == "backpack" then isBagOrBank = true end
+        end
         local host = details.region
-        if not isBank or attached[host] or not (host.ButtonsManager and host.ButtonsManager.Arrange) then return end
+        if not isBagOrBank or attached[host] or not (host.ButtonsManager and host.ButtonsManager.Arrange) then return end
         local manager = host.ButtonsManager
         local button = CreateFrame("Button", nil, host, "BaganatorTooltipIconButtonTemplate")
         attached[host] = button
@@ -86,8 +88,8 @@ function BankButton.Initialize(toggle)
         host:HookScript("OnShow", arrange)
         arrange()
     end
-    -- The public RegisterRegion API only supports backpacks. Listen for bank
-    -- frames instead, and attach after each bank's native button arrangement.
+    -- Handle each bag/bank view separately so both get the same native button,
+    -- including newly-created views after a layout or skin switch.
     skins.RegisterListener(attach)
     local frames = skins.GetAllFrames()
     -- AddFrame adds our button to this list; iterate only the original frames.
