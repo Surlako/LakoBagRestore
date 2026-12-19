@@ -1,4 +1,4 @@
-LakoBagRestore 1.1.5
+LakoBagRestore 1.1.6
 For World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 INSTALL
@@ -139,8 +139,13 @@ Only an explicit /lb debug request prints diagnostic output to chat.
   stay carried, so you need space for extra stacks when splitting them off.
 - Put in Bank is an action on the items currently carried: each click can bank
   up to the saved quantities again. Use Restore after your farming session.
-- Bag capacities and types must match the save for Restore. Re-equip your old
-  bags or save a new layout after changing bag sizes/types.
+- Changing bags does not require saving a new layout. Restore maps the saved
+  order across your current ordinary bags, counting from the saved top/bottom
+  edge. It preserves gaps when possible, closing them as needed in smaller bags.
+  Specialized bags use compatible slots; this may change the visible order.
+  Items without room are reported and left where they are. Reagent bags remain
+  excluded. The saved layout and the displayed saved bag/slot numbers are kept
+  intact, so the original positions return when you re-equip the original bags.
 - Full-bag cycles can be restored by swapping compatible whole stacks. Retrieving
   bank items into occupied slots, or separating excess stacks, may need free
   compatible bag slots. Free space and click Restore again if instructed.

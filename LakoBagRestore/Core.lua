@@ -148,8 +148,98 @@ function Core.Deposit(snapshot, state)
     return p
 end
 
+-- Treat changed bags as one continuous inventory. Preserve distance from the
+-- saved top/bottom edge, including gaps, without rewriting the saved layout.
+function Core.AdaptSnapshot(snapshot, state)
+    if not snapshot.configs then return snapshot, {}, false end
+    local carried, configs, oldCapacity = {}, {}, 0
+    for _, slot in ipairs(state) do
+        if not slot.bank and slot.bag >= 0 and slot.bag <= 4 then
+            carried[#carried + 1] = slot
+            configs[slot.bag] = {size = slot.slot, family = slot.family}
+        end
+    end
+    local changed = false
+    for bag = 0, 4 do
+        local old, current = snapshot.configs[bag] or {}, configs[bag] or {}
+        oldCapacity = oldCapacity + (old.size or 0)
+        if (old.size or 0) ~= (current.size or 0)
+            or (old.family or 0) ~= (current.family or 0) then changed = true end
+    end
+    if not changed then return snapshot, {}, false end
+    local entries, preferred, candidates, assigned, owner = snapshot.entries, {}, {}, {}, {}
+    local capacity = #carried
+    for i, entry in ipairs(entries) do
+        local bag, slot = entry.bag, entry.slot
+        if bag == nil or slot == nil then
+            bag, slot = entry.address:match("^(%-?%d+):(%d+)$")
+            bag, slot = tonumber(bag), tonumber(slot)
+        end
+        local ordinal = slot or i
+        for id = 0, (bag or 0) - 1 do
+            ordinal = ordinal + (snapshot.configs[id] and snapshot.configs[id].size or 0)
+        end
+        local desired = snapshot.fromBottom and (capacity - oldCapacity + ordinal) or ordinal
+        -- When shrinking, close only the gaps needed to fit the saved stacks.
+        if #entries <= capacity then
+            desired = math.max(i, math.min(desired, capacity - #entries + i))
+        else
+            desired = snapshot.fromBottom and (capacity - #entries + i) or i
+        end
+        preferred[i] = math.max(1, math.min(desired, capacity))
+        candidates[i] = {}
+        for index, target in ipairs(carried) do
+            if fits(target, entry) then candidates[i][#candidates[i] + 1] = index end
+        end
+        table.sort(candidates[i], function(a, b)
+            local da, db = math.abs(a - preferred[i]), math.abs(b - preferred[i])
+            return da < db or (da == db and a < b)
+        end)
+    end
+    local order = {}
+    for i = 1, #entries do order[i] = snapshot.fromBottom and (#entries - i + 1) or i end
+    -- Reserve natural positions first. Specialized bags may need a different
+    -- compatible position; augmenting paths avoid stranding an item merely
+    -- because another saved stack claimed its only compatible slot.
+    for _, i in ipairs(order) do
+        local index = preferred[i]
+        if carried[index] and not owner[index] and fits(carried[index], entries[i]) then
+            assigned[i], owner[index] = index, i
+        end
+    end
+    local function place(i, seen)
+        for pass = 1, 2 do
+            for _, index in ipairs(candidates[i]) do
+                if not seen[index] and ((pass == 1 and not owner[index]) or pass == 2) then
+                    seen[index] = true
+                    if not owner[index] or place(owner[index], seen) then
+                        assigned[i], owner[index] = index, i
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+    for _, i in ipairs(order) do if not assigned[i] then place(i, {}) end end
+    local adapted, issues = copy(snapshot), {}
+    adapted.entries, adapted.configs = {}, configs
+    for i, entry in ipairs(entries) do
+        local target = carried[assigned[i]]
+        if target then
+            local mapped = copy(entry)
+            mapped.address, mapped.bag, mapped.slot = target.address, target.bag, target.slot
+            adapted.entries[#adapted.entries + 1] = mapped
+        else issues[#issues + 1] = "Not enough compatible bag slots for " .. entry.link .. "; left where it is." end
+    end
+    return adapted, issues, true
+end
+
 function Core.Restore(snapshot, state)
+    local issues, adapted
+    snapshot, issues, adapted = Core.AdaptSnapshot(snapshot, state)
     local p = planner(state)
+    p.issues, p.adapted = issues, adapted
     local byAddress, wants, done = {}, {}, {}
     for _, slot in ipairs(p.state) do byAddress[slot.address] = slot end
     for _, entry in ipairs(snapshot.entries) do wants[entry.address] = entry end

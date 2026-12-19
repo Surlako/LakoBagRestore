@@ -36,6 +36,13 @@ Works on physical carried slots and the personal bank. Missing or unbankable
 items are reported in the window footer (hover for details). New farming loot stays carried and may be moved aside into
 empty bag slots. Combat, closing the bank, or Stop cancels further transfers.
 
+Changing bags does not invalidate your layouts. Restore maps their saved order
+across your current ordinary bags, preserving distance from the saved top/bottom
+edge and gaps where possible. Smaller bags close gaps as needed; items without
+room are reported and left where they are. Specialized bags use compatible slots,
+which may change item order. The original save stays intact, including the saved
+bag/slot numbers shown in the list. Reagent bags remain excluded.
+
 **Baganator:** use **Single view** with sorting off and keep the same display
 settings. Category views have their own visual order. Other bag addons can work
 alongside this addon because it uses the game's container APIs.

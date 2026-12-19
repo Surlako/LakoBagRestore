@@ -236,11 +236,27 @@ check(slots["0:1"].id == 1 and not cursor, "rejected destination returns held it
 check(#operations == 1, "rejection is not retried")
 
 clear()
-slots["0:1"] = {id = 1, n = 1}; command("save")
+slots["0:8"] = {id = 1, n = 1}; command("save"); command("bank"); step(3)
 sizes[0] = 7
-command("restore"); step(2)
-check(#operations == 0, "changed bags refused")
+command("restore"); step(3)
+check(slots["0:7"] and slots["0:7"].id == 1, "restore adapts after equipping a smaller bag")
+check(active().snapshot.entries[1].address == "0:8", "adaptive restore keeps original saved layout")
 sizes[0] = 8
+
+clear()
+active().saveFromBottom, active().saveSlotCount = true, 2
+slots["0:7"], slots["0:8"] = {id = 1, n = 7}, {id = 2, n = 8}
+command("save"); command("bank"); step(3)
+sizes[0], sizes[1] = 6, 6
+sizes[5] = 4
+slots["5:4"] = {id = 99, n = 1}
+command("restore"); step(4)
+check(slots["1:5"] and slots["1:5"].id == 1 and slots["1:5"].n == 7,
+    "bottom restore follows current combined bag capacity")
+check(slots["1:6"] and slots["1:6"].id == 2 and slots["1:6"].n == 8,
+    "bottom restore preserves last stack after changed bag boundaries")
+check(slots["5:4"].id == 99 and not cursor, "adaptive restore leaves reagent bag alone")
+sizes[0], sizes[1], sizes[5] = 8, nil, nil
 
 clear()
 slots["0:1"] = {id = 1, n = 1}; command("save")

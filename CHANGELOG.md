@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.6
+
+- Restore now adapts to changed bag sizes and types without requiring a new save.
+- Maps saved order and gaps across current ordinary bags, anchored to the saved
+  top/bottom edge. Closes gaps when smaller bags require it.
+- Finds compatible positions for specialized bags and restores what fits if
+  capacity is insufficient, reporting remaining items in the window footer.
+- Preserves the original layout for switching back to the original bags;
+  reagent bags remain excluded.
+
 ## 1.1.5
 
 - Added the same restore-arrow opener beside Baganator's top-left bag buttons,

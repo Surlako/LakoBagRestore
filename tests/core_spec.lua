@@ -185,6 +185,102 @@ do -- Existing bank stacks are filled first; a full bank reports partial work.
     check(after[3].item.count == 20 and after[1].item.count == 3, "partial bank fill")
     check(#p.issues == 1, "full bank issue")
 end
+do -- Changed capacities map logical positions without rewriting the saved save.
+    local function inventory(capacities)
+        local result = {}
+        for bag = 0, 4 do
+            for slot = 1, capacities[bag] or 0 do
+                result[#result + 1] = {address = Core.Address(bag, slot), bag = bag,
+                    slot = slot, family = 0, bank = false}
+            end
+        end
+        return result
+    end
+    local function configured(s, capacities, bottom)
+        local saved = snapshot(s)
+        saved.configs, saved.fromBottom = {}, bottom
+        for bag = 0, 4 do saved.configs[bag] = {size = capacities[bag] or 0, family = 0} end
+        return saved
+    end
+    for _, bottom in ipairs({false, true}) do
+        local capacities = {[0] = 4, [1] = 4}
+        local old = inventory(capacities)
+        old[2].item, old[5].item, old[8].item = item(1), item(2), item(3)
+        local saved = configured(old, capacities, bottom)
+        local current = inventory({[0] = 3, [1] = 7})
+        local mapped, issues = Core.AdaptSnapshot(saved, current)
+        local offset = bottom and 2 or 0
+        check(mapped.entries[1].address == current[2 + offset].address, "map distance from selected edge")
+        check(mapped.entries[2].address == current[5 + offset].address, "map across new bag boundary")
+        check(mapped.entries[3].address == current[8 + offset].address and #issues == 0, "preserve saved gaps")
+        check(saved.entries[2].address == "1:1" and saved.configs[0].size == 4, "saved layout is immutable")
+        for i = 1, 3 do
+            current[#current + 1] = {address = "6:" .. i, bag = 6, slot = i, bank = true,
+                family = 0, item = item(i)}
+        end
+        local p = Core.Restore(saved, current)
+        local after = validateActions(current, p)
+        exact(mapped, after)
+        check(#p.issues == 0 and p.adapted, "changed-capacity restore succeeds")
+        check(#Core.Restore(saved, after).actions == 0, "adaptive restore is idempotent")
+    end
+    local old = inventory({[0] = 8})
+    old[5].item, old[8].item = item(1), item(2)
+    local saved = configured(old, {[0] = 8})
+    local mapped = Core.AdaptSnapshot(saved, inventory({[0] = 5}))
+    check(mapped.entries[1].address == "0:4" and mapped.entries[2].address == "0:5", "shrink gaps to fit in order")
+
+    old = inventory({[0] = 8})
+    old[5].item, old[7].item, old[8].item = item(1), item(2), item(3)
+    for _, bottom in ipairs({false, true}) do
+        saved = configured(old, {[0] = 8}, bottom)
+        local issues
+        mapped, issues = Core.AdaptSnapshot(saved, inventory({[0] = 2}))
+        check(#mapped.entries == 2 and #issues == 1, "too-small bags report partial layout")
+        check(mapped.entries[1].itemID == (bottom and 2 or 1)
+            and mapped.entries[2].itemID == (bottom and 3 or 2), "capacity shortage prioritizes selected edge")
+        check(mapped.entries[1].slot == 1 and mapped.entries[2].slot == 2, "capacity shortage preserves order")
+    end
+    saved = configured(old, {[0] = 8})
+    local current = inventory({[0] = 1, [1] = 1, [2] = 1})
+    current[2].family, current[3].family = 2, 4
+    saved.entries[1].family, saved.entries[2].family, saved.entries[3].family = 2, 0, 4
+    mapped = Core.AdaptSnapshot(saved, current)
+    check(#mapped.entries == 3, "specialized-bag remapping finds compatible slots for all items")
+    check(mapped.entries[1].address == "1:1" and mapped.entries[2].address == "0:1"
+        and mapped.entries[3].address == "2:1", "relocate reserved stacks when compatibility requires it")
+    current = inventory({[0] = 1})
+    current[1].family = 8
+    current[2] = {address = "5:1", bag = 5, slot = 1, bank = false, family = 0}
+    local issues
+    mapped, issues = Core.AdaptSnapshot(saved, current)
+    check(#mapped.entries == 0 and #issues == 3, "incompatible and reagent slots are never targets")
+
+    math.randomseed(60192)
+    for iteration = 1, 100 do
+        local bottom = iteration % 2 == 0
+        old = inventory({[0] = 6, [1] = 6})
+        local count = math.random(1, 6)
+        for i = 1, count do old[i * 2].item = item(i, math.random(1, 20)) end
+        saved = configured(old, {[0] = 6, [1] = 6}, bottom)
+        local capacity = math.random(count, 20)
+        current = inventory({[0] = capacity})
+        for i = 1, count do
+            current[#current + 1] = {address = "6:" .. i, bag = 6, slot = i,
+                bank = true, family = 0, item = Core.Copy(saved.entries[i])}
+        end
+        mapped = Core.AdaptSnapshot(saved, current)
+        local p = Core.Restore(saved, current)
+        exact(mapped, validateActions(current, p))
+        check(#p.issues == 0 and #mapped.entries == count, "random changed-bag restore")
+        local last = 0
+        for _, entry in ipairs(mapped.entries) do
+            check(entry.slot > last and entry.slot <= capacity, "random mapped order and bounds")
+            last = entry.slot
+        end
+    end
+end
+
 do -- Randomized round trips with merged stacks, random bank order and farm loot.
     math.randomseed(89273)
     for iteration = 1, 300 do

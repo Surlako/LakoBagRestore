@@ -164,19 +164,6 @@ local function undo()
     setStatus("Previous saved layout selected.")
     refresh()
 end
-local function validateBags(snapshot, configs)
-    for bag, config in pairs(snapshot.configs) do
-        local current = configs[bag]
-        if not current or current.size ~= config.size or current.family ~= config.family then
-            return false
-        end
-    end
-    for bag, config in pairs(configs) do
-        local saved = snapshot.configs[bag]
-        if config.size > 0 and not saved then return false end
-    end
-    return true
-end
 local function start(mode, loadingSince)
     if not requireIdle() then return end
     local snapshot
@@ -196,10 +183,6 @@ local function start(mode, loadingSince)
             setStatus("Loading item data... The transfer will start automatically.")
             refresh()
         else setStatus(configs) end
-        return
-    end
-    if mode == "restore" and not validateBags(snapshot, configs) then
-        setStatus("Your bag sizes or types changed. Re-equip the original bags, or save a new layout.")
         return
     end
     local plan = mode == "bank" and Core.Deposit(snapshot, state) or Core.Restore(snapshot, state)
@@ -224,6 +207,8 @@ local function finish()
         message = "Finished available moves; " .. #issues .. " issue(s). Hover here for details."
     elseif completed.mode == "bank" then
         message = "Saved items banked. Your layout is ready to restore after farming."
+    elseif completed.plan.adapted then
+        message = "Saved items and stack sizes restored to your current bags."
     else
         message = "Saved items and stack sizes restored to their original bag slots."
     end
@@ -710,7 +695,7 @@ local function debugReport()
         DEFAULT_CHAT_FRAME:AddMessage("|cffed655bLakoBagRestore:|r " .. message)
     end
     local version, build, _, interface = GetBuildInfo()
-    debugPrint("v1.1.5; client " .. version .. " (" .. build .. "); interface " .. interface)
+    debugPrint("v1.1.6; client " .. version .. " (" .. build .. "); interface " .. interface)
     debugPrint("Bank event=" .. tostring(bankOpen) .. "; usable=" .. tostring(usableBank()))
     local ids = bankIDs()
     debugPrint("Personal bank containers: " .. table.concat(ids, ", "))
